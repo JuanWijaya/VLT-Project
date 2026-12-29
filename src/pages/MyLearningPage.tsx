@@ -108,6 +108,9 @@ export const MyLearningPage: React.FC = () => {
             setSelectedCourse(null);
             loadCourses();
           }}
+          onCourseUpdated={() => {
+            loadCourses();
+          }}
         />
       ) : (
         /* 

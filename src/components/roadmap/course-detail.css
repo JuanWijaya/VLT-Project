@@ -1,0 +1,441 @@
+/* Course Detail Management Controls & Modals (Stage B) */
+
+.vlt-cd-top-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.vlt-cd-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.vlt-cd-action-btn {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+  white-space: nowrap;
+}
+
+.vlt-cd-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.vlt-cd-action-btn:focus-visible,
+.vlt-cd-icon-btn:focus-visible,
+.vlt-cd-status-select:focus-visible,
+.vlt-cd-modal button:focus-visible,
+.vlt-cd-modal input:focus-visible,
+.vlt-cd-modal textarea:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.vlt-cd-btn-danger-outline {
+  background: var(--bg-surface);
+  border: 1px solid rgba(225, 29, 72, 0.35);
+  color: var(--accent-rose);
+}
+
+.vlt-cd-btn-danger-outline:hover:not(:disabled) {
+  background: var(--accent-rose-subtle);
+  border-color: var(--accent-rose);
+}
+
+.vlt-cd-btn-danger-solid {
+  background: var(--accent-rose);
+  color: #FFFFFF;
+}
+
+.vlt-cd-btn-danger-solid:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+/* Lesson Row Layout */
+.vlt-cd-lesson-row {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vlt-cd-lesson-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.vlt-cd-lesson-order {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.vlt-cd-lesson-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.vlt-cd-lesson-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
+  word-break: break-word;
+}
+
+.vlt-cd-lesson-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.vlt-cd-lesson-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vlt-cd-lesson-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vlt-cd-icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-base);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.vlt-cd-icon-btn:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  border-color: var(--border-medium);
+}
+
+.vlt-cd-icon-btn:active:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.vlt-cd-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.vlt-cd-icon-btn-danger:hover:not(:disabled) {
+  background: var(--accent-rose-subtle);
+  color: var(--accent-rose);
+  border-color: rgba(225, 29, 72, 0.35);
+}
+
+.vlt-cd-status-select {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-medium);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.vlt-cd-status-select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Feedback Banner */
+.vlt-cd-feedback {
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  font-size: 0.8125rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.vlt-cd-feedback-success {
+  background: var(--accent-emerald-subtle);
+  border: 1px solid rgba(5, 150, 105, 0.25);
+  color: var(--accent-emerald-text);
+}
+
+.vlt-cd-feedback-error {
+  background: var(--accent-rose-subtle);
+  border: 1px solid rgba(225, 29, 72, 0.28);
+  color: var(--accent-rose-text);
+}
+
+/* Shared Management Modal */
+.vlt-cd-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.68);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 120;
+  padding: 0;
+}
+
+.vlt-cd-modal {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  width: 100%;
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.vlt-cd-modal-header {
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vlt-cd-modal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.vlt-cd-modal-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-md);
+  background: var(--primary-subtle);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vlt-cd-modal-icon-danger {
+  background: var(--accent-rose-subtle);
+  color: var(--accent-rose);
+}
+
+.vlt-cd-modal-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.vlt-cd-modal-subtitle {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  display: block;
+}
+
+.vlt-cd-modal-body {
+  padding: 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.vlt-cd-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vlt-cd-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.vlt-cd-input,
+.vlt-cd-textarea {
+  width: 100%;
+  background: var(--bg-base);
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  padding: 10px 12px;
+}
+
+.vlt-cd-input {
+  min-height: 44px;
+}
+
+.vlt-cd-textarea {
+  resize: vertical;
+  min-height: 96px;
+}
+
+.vlt-cd-input::placeholder,
+.vlt-cd-textarea::placeholder {
+  color: var(--text-tertiary);
+}
+
+.vlt-cd-input:disabled,
+.vlt-cd-textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.vlt-cd-readonly-box {
+  padding: 10px 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.vlt-cd-readonly-code {
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.vlt-cd-impact-box {
+  padding: 12px 14px;
+  background: var(--accent-amber-subtle);
+  border: 1px solid rgba(217, 119, 6, 0.25);
+  border-radius: var(--radius-md);
+  color: var(--accent-amber-text);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vlt-cd-modal-footer {
+  padding: 14px 18px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vlt-cd-action-btn,
+  .vlt-cd-icon-btn,
+  .vlt-cd-status-select {
+    transition: none;
+  }
+}
+
+/* Tablet breakpoint (>= 600px) */
+@media (min-width: 600px) {
+  .vlt-cd-backdrop {
+    align-items: center;
+    padding: 16px;
+  }
+
+  .vlt-cd-modal {
+    max-width: 540px;
+    border-radius: var(--radius-xl);
+  }
+
+  .vlt-cd-modal-header {
+    padding: 18px 22px;
+  }
+
+  .vlt-cd-modal-body {
+    padding: 20px 22px;
+  }
+
+  .vlt-cd-modal-footer {
+    padding: 14px 22px;
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+
+  .vlt-cd-top-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+/* Desktop breakpoint (>= 840px) */
+@media (min-width: 840px) {
+  .vlt-cd-lesson-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .vlt-cd-lesson-right {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  .vlt-cd-icon-btn {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 6px;
+  }
+
+  .vlt-cd-status-select {
+    min-height: 36px;
+    padding: 6px 12px;
+  }
+
+  .vlt-cd-action-btn {
+    min-height: 38px;
+  }
+}

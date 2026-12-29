@@ -334,3 +334,202 @@ export async function deleteCourse(courseId: string, userId: string): Promise<vo
     throw new Error(error.message);
   }
 }
+
+/**
+ * Validasi URL referensi opsional untuk lesson (harus http:// atau https:// jika diisi).
+ */
+export function validateReferenceUrl(rawUrl: string): { valid: true; normalized: string | null } | { valid: false; message: string } {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    return { valid: true, normalized: null };
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return { valid: false, message: 'URL referensi harus diawali dengan https:// atau http://.' };
+    }
+    return { valid: true, normalized: trimmed };
+  } catch {
+    return { valid: false, message: 'Format URL referensi tidak valid. Contoh: https://react.dev/learn' };
+  }
+}
+
+/**
+ * Memperbarui judul dan deskripsi course (PRD FR-LEARN-04).
+ * Stable ID tidak diubah agar proses reimport dan Kembangkan dengan AI tetap sinkron.
+ */
+export async function updateCourseDetails(
+  courseId: string,
+  userId: string,
+  updates: { title: string; description: string }
+): Promise<{ title: string; description: string | null; updatedAt: string }> {
+  const cleanTitle = updates.title.trim();
+  if (!cleanTitle) {
+    throw new Error('Judul course tidak boleh kosong.');
+  }
+
+  const cleanDescription = updates.description.trim() || null;
+  const nowIso = new Date().toISOString();
+
+  const { error } = await supabase
+    .from('courses')
+    .update({
+      title: cleanTitle,
+      description: cleanDescription,
+      updated_at: nowIso,
+    })
+    .eq('id', courseId)
+    .eq('user_id', userId);
+
+  if (error) {
+    console.error('[VLT Roadmap] Gagal memperbarui detail course:', error);
+    throw new Error(error.message);
+  }
+
+  return {
+    title: cleanTitle,
+    description: cleanDescription,
+    updatedAt: nowIso,
+  };
+}
+
+/**
+ * Memperbarui judul dan link referensi lesson (PRD FR-LEARN-04).
+ * Status belajar dan stable ID tetap dipertahankan.
+ */
+export async function updateLessonDetails(
+  lessonId: string,
+  userId: string,
+  updates: { title: string; referenceUrl: string }
+): Promise<{ title: string; referenceUrl: string | null; updatedAt: string }> {
+  const cleanTitle = updates.title.trim();
+  if (!cleanTitle) {
+    throw new Error('Judul lesson tidak boleh kosong.');
+  }
+
+  const urlCheck = validateReferenceUrl(updates.referenceUrl);
+  if (!urlCheck.valid) {
+    throw new Error(urlCheck.message);
+  }
+
+  const nowIso = new Date().toISOString();
+
+  const { error } = await supabase
+    .from('lessons')
+    .update({
+      title: cleanTitle,
+      reference_url: urlCheck.normalized,
+      updated_at: nowIso,
+    })
+    .eq('id', lessonId)
+    .eq('user_id', userId);
+
+  if (error) {
+    console.error('[VLT Roadmap] Gagal memperbarui detail lesson:', error);
+    throw new Error(error.message);
+  }
+
+  return {
+    title: cleanTitle,
+    referenceUrl: urlCheck.normalized,
+    updatedAt: nowIso,
+  };
+}
+
+/**
+ * Menyimpan urutan manual lesson untuk satu course (PRD FR-LEARN-05).
+ */
+export async function reorderCourseLessons(
+  courseId: string,
+  userId: string,
+  orderedLessonIds: string[]
+): Promise<void> {
+  const nowIso = new Date().toISOString();
+
+  const results = await Promise.all(
+    orderedLessonIds.map((lessonId, index) =>
+      supabase
+        .from('lessons')
+        .update({
+          order_index: index + 1,
+          updated_at: nowIso,
+        })
+        .eq('id', lessonId)
+        .eq('course_id', courseId)
+        .eq('user_id', userId)
+    )
+  );
+
+  const failed = results.find((r) => r.error);
+  if (failed?.error) {
+    console.error('[VLT Roadmap] Gagal memperbarui urutan lesson:', failed.error);
+    throw new Error(failed.error.message);
+  }
+}
+
+export interface LessonRelationCounts {
+  studySessions: number;
+  schedules: number;
+  deadlines: number;
+}
+
+/**
+ * Menghitung relasi historis suatu lesson sebelum dihapus agar pengguna tahu dampaknya secara transparan (PRD Bagian 8).
+ */
+export async function fetchLessonRelationCounts(
+  lessonId: string,
+  userId: string
+): Promise<LessonRelationCounts> {
+  const [sessionsRes, schedulesRes, deadlinesRes] = await Promise.all([
+    supabase
+      .from('study_sessions')
+      .select('id', { count: 'exact', head: true })
+      .eq('lesson_id', lessonId)
+      .eq('user_id', userId),
+    supabase
+      .from('schedules')
+      .select('id', { count: 'exact', head: true })
+      .eq('lesson_id', lessonId)
+      .eq('user_id', userId),
+    supabase
+      .from('deadlines')
+      .select('id', { count: 'exact', head: true })
+      .eq('lesson_id', lessonId)
+      .eq('user_id', userId),
+  ]);
+
+  return {
+    studySessions: sessionsRes.count ?? 0,
+    schedules: schedulesRes.count ?? 0,
+    deadlines: deadlinesRes.count ?? 0,
+  };
+}
+
+/**
+ * Menghapus satu lesson dan merapikan ulang nomor urut lesson tersisa (PRD Bagian 8).
+ * Skema database menggunakan ON DELETE SET NULL pada study_sessions, schedules, dan deadlines
+ * sehingga riwayat sesi fokus tidak ikut hilang.
+ */
+export async function deleteLesson(
+  lessonId: string,
+  courseId: string,
+  userId: string,
+  remainingOrderedIds: string[]
+): Promise<void> {
+  const { error } = await supabase
+    .from('lessons')
+    .delete()
+    .eq('id', lessonId)
+    .eq('course_id', courseId)
+    .eq('user_id', userId);
+
+  if (error) {
+    console.error('[VLT Roadmap] Gagal menghapus lesson:', error);
+    throw new Error(error.message);
+  }
+
+  if (remainingOrderedIds.length > 0) {
+    await reorderCourseLessons(courseId, userId, remainingOrderedIds);
+  }
+}
