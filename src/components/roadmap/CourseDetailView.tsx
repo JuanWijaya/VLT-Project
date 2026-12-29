@@ -7,14 +7,16 @@ import {
   Trash2, 
   AlertTriangle,
   Layers,
-  Sparkles
+  Sparkles,
+  ListTree
 } from 'lucide-react';
 import { Card } from '../common/Card';
 import { Badge } from '../common/Badge';
 import { EmptyState } from '../common/EmptyState';
 import { fetchCourseDetails, updateLessonStatus, deleteCourse } from '../../lib/roadmap/service';
+import { courseToRoadmapFile } from '../../lib/roadmap/aiService';
 import { calculateProgressPercentage } from '../../lib/roadmap/merger';
-import type { EnrichedCourse, EnrichedLesson } from '../../lib/roadmap/types';
+import type { EnrichedCourse, EnrichedLesson, RoadmapFileV1 } from '../../lib/roadmap/types';
 import type { LessonStatus } from '../../types';
 
 interface CourseDetailViewProps {
@@ -22,6 +24,7 @@ interface CourseDetailViewProps {
   userId: string;
   onBack: () => void;
   onOpenImport: () => void;
+  onOpenExpandWithAI: (initialDraft: RoadmapFileV1) => void;
   onCourseDeleted: () => void;
 }
 
@@ -30,6 +33,7 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
   userId,
   onBack,
   onOpenImport,
+  onOpenExpandWithAI,
   onCourseDeleted,
 }) => {
   const [course, setCourse] = useState<EnrichedCourse | null>(null);
@@ -141,24 +145,37 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
           <span>Semua Course</span>
         </button>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <button
+            type="button"
+            onClick={() => onOpenExpandWithAI(courseToRoadmapFile(course, lessons))}
+            className="vlt-btn vlt-btn-primary vlt-btn-sm"
+            style={{ gap: 6, minHeight: 40 }}
+            title="Tambahkan atau perbarui lesson pada course ini dengan bantuan AI"
+          >
+            <ListTree size={14} aria-hidden="true" />
+            <span>Kembangkan dengan AI</span>
+          </button>
+
+          <button
+            type="button"
             onClick={onOpenImport}
             className="vlt-btn vlt-btn-secondary vlt-btn-sm"
-            style={{ gap: 6 }}
+            style={{ gap: 6, minHeight: 40 }}
             title="Impor ulang file JSON untuk memperbarui course ini"
           >
-            <Upload size={14} />
+            <Upload size={14} aria-hidden="true" />
             <span>Impor Ulang (Reimport)</span>
           </button>
 
           <button
+            type="button"
             onClick={handleDeleteCourse}
             className="vlt-btn vlt-btn-subtle vlt-btn-sm"
-            style={{ gap: 6, color: 'var(--accent-rose)' }}
+            style={{ gap: 6, minHeight: 40, color: 'var(--accent-rose)' }}
             title="Hapus course ini beserta lesson-nya"
           >
-            <Trash2 size={14} />
+            <Trash2 size={14} aria-hidden="true" />
             <span>Hapus</span>
           </button>
         </div>

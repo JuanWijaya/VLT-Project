@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { 
   X, 
   Upload, 
@@ -6,6 +6,7 @@ import {
   AlertCircle, 
   CheckCircle2, 
   ArrowRight, 
+  ArrowLeft,
   HelpCircle
 } from 'lucide-react';
 import { validateRoadmapJSON } from '../../lib/roadmap/validator';
@@ -19,15 +20,21 @@ interface RoadmapImportModalProps {
   onClose: () => void;
   userId: string;
   onSuccess: (courseId?: string) => void;
+  initialRoadmapData?: RoadmapFileV1 | null;
+  initialSourceLabel?: string;
+  onBackToSource?: () => void;
 }
 
-type Step = 'SELECT_FILE' | 'VALIDATION_ERROR' | 'PREVIEW_MERGE' | 'SUBMITTING' | 'SUCCESS';
+type Step = 'SELECT_FILE' | 'PREPARING_DIFF' | 'VALIDATION_ERROR' | 'PREVIEW_MERGE' | 'SUBMITTING' | 'SUCCESS';
 
 export const RoadmapImportModal: React.FC<RoadmapImportModalProps> = ({
   isOpen,
   onClose,
   userId,
   onSuccess,
+  initialRoadmapData = null,
+  initialSourceLabel,
+  onBackToSource,
 }) => {
   const [step, setStep] = useState<Step>('SELECT_FILE');
   const [fileName, setFileName] = useState<string>('');
@@ -38,29 +45,20 @@ export const RoadmapImportModal: React.FC<RoadmapImportModalProps> = ({
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  if (!isOpen) return null;
+  const prepareRoadmapForMerge = useCallback(
+    async (rawInput: string | RoadmapFileV1, sourceLabel: string, sizeBytes: number) => {
+      setFileName(sourceLabel);
+      setFileSize(sizeBytes);
+      setIsProcessing(true);
+      setErrorMessage(null);
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setFileName(file.name);
-    setFileSize(file.size);
-    setIsProcessing(true);
-    setErrorMessage(null);
-
-    const reader = new FileReader();
-    reader.onload = async (event) => {
       try {
-        const text = event.target?.result as string;
-        
         // 1. Validasi JSON secara ketat (PRD Bagian 14.4)
-        const validation = validateRoadmapJSON(text);
+        const validation = validateRoadmapJSON(rawInput);
 
         if (!validation.isValid) {
           setValidationErrors(validation.errors);
           setStep('VALIDATION_ERROR');
-          setIsProcessing(false);
           return;
         }
 
@@ -87,6 +85,61 @@ export const RoadmapImportModal: React.FC<RoadmapImportModalProps> = ({
       } finally {
         setIsProcessing(false);
       }
+    },
+    [userId]
+  );
+
+  const handleClose = useCallback(() => {
+    setStep('SELECT_FILE');
+    setFileName('');
+    setFileSize(0);
+    setValidationErrors([]);
+    setValidatedData(null);
+    setDiff(null);
+    setErrorMessage(null);
+    onClose();
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    if (initialRoadmapData) {
+      setStep('PREPARING_DIFF');
+      const serialized = JSON.stringify(initialRoadmapData);
+      const label = initialSourceLabel || `Draf AI (${initialRoadmapData.course.id}.json)`;
+      prepareRoadmapForMerge(initialRoadmapData, label, new Blob([serialized]).size);
+    } else {
+      setStep('SELECT_FILE');
+      setFileName('');
+      setFileSize(0);
+      setValidationErrors([]);
+      setValidatedData(null);
+      setDiff(null);
+      setErrorMessage(null);
+    }
+  }, [isOpen, initialRoadmapData, initialSourceLabel, prepareRoadmapForMerge]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && step !== 'SUBMITTING') {
+        handleClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, step, handleClose]);
+
+  if (!isOpen) return null;
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const text = event.target?.result as string;
+      await prepareRoadmapForMerge(text, file.name, file.size);
     };
 
     reader.onerror = () => {
@@ -118,18 +171,12 @@ export const RoadmapImportModal: React.FC<RoadmapImportModalProps> = ({
     }
   };
 
-  const handleClose = () => {
-    setStep('SELECT_FILE');
-    setFileName('');
-    setValidationErrors([]);
-    setValidatedData(null);
-    setDiff(null);
-    setErrorMessage(null);
-    onClose();
-  };
-
   return (
-    <div style={{
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Impor Roadmap Course"
+      style={{
       position: 'fixed',
       inset: 0,
       backgroundColor: 'rgba(0, 0, 0, 0.65)',
@@ -195,6 +242,27 @@ export const RoadmapImportModal: React.FC<RoadmapImportModalProps> = ({
 
         {/* Content Body */}
         <div style={{ padding: '24px', overflowY: 'auto', flex: 1 }}>
+          {/* STEP 0: PREPARING DIFF (ketika datang dari draf AI) */}
+          {step === 'PREPARING_DIFF' && (
+            <div style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '56px 20px',
+              textAlign: 'center',
+              gap: 14,
+            }}>
+              <div className="status-dot-pulse" style={{ width: 14, height: 14 }} />
+              <h4 style={{ fontSize: '1.0625rem', fontWeight: 700 }}>
+                Memvalidasi Draf & Menghitung Pratinjau Merge...
+              </h4>
+              <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', maxWidth: 380 }}>
+                Memeriksa skema v1.0 dan membandingkan stable ID dengan data course tersimpan.
+              </p>
+            </div>
+          )}
+
           {/* STEP 1: SELECT FILE */}
           {step === 'SELECT_FILE' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -526,21 +594,32 @@ export const RoadmapImportModal: React.FC<RoadmapImportModalProps> = ({
               </div>
 
               {/* Action Buttons */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginTop: 10 }}>
-                <button
-                  type="button"
-                  onClick={() => setStep('SELECT_FILE')}
-                  className="vlt-btn vlt-btn-secondary"
-                >
-                  Batal / Ganti Berkas
-                </button>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 12, marginTop: 10 }}>
+                {onBackToSource && initialRoadmapData ? (
+                  <button
+                    type="button"
+                    onClick={onBackToSource}
+                    className="vlt-btn vlt-btn-secondary"
+                  >
+                    <ArrowLeft size={16} aria-hidden="true" />
+                    <span>Kembali ke Revisi AI</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setStep('SELECT_FILE')}
+                    className="vlt-btn vlt-btn-secondary"
+                  >
+                    Batal / Ganti Berkas
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleConfirmMerge}
                   className="vlt-btn vlt-btn-primary"
                 >
                   <span>Konfirmasi & Terapkan Perubahan</span>
-                  <ArrowRight size={16} />
+                  <ArrowRight size={16} aria-hidden="true" />
                 </button>
               </div>
             </div>

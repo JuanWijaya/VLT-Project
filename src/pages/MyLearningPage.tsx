@@ -3,17 +3,19 @@ import {
   FileJson, 
   Upload, 
   Layers, 
-  BookOpen
+  BookOpen,
+  ListTree
 } from 'lucide-react';
 import { Card } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { EmptyState } from '../components/common/EmptyState';
 import { useAuth } from '../context/AuthContext';
 import { fetchUserCourses } from '../lib/roadmap/service';
-import type { EnrichedCourse } from '../lib/roadmap/types';
+import type { EnrichedCourse, RoadmapFileV1 } from '../lib/roadmap/types';
 import { CourseCard } from '../components/roadmap/CourseCard';
 import { CourseDetailView } from '../components/roadmap/CourseDetailView';
 import { RoadmapImportModal } from '../components/roadmap/RoadmapImportModal';
+import { AIRoadmapModal } from '../components/roadmap/AIRoadmapModal';
 
 export const MyLearningPage: React.FC = () => {
   const { user } = useAuth();
@@ -22,7 +24,44 @@ export const MyLearningPage: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
+  const [pendingImportDraft, setPendingImportDraft] = useState<{
+    roadmap: RoadmapFileV1;
+    sourceLabel: string;
+  } | null>(null);
+  const [isAIModalOpen, setIsAIModalOpen] = useState<boolean>(false);
+  const [aiSessionId, setAiSessionId] = useState<number>(0);
+  const [aiExpandDraft, setAiExpandDraft] = useState<RoadmapFileV1 | null>(null);
   const [detailVersion, setDetailVersion] = useState<number>(0);
+
+  const openManualImport = () => {
+    setPendingImportDraft(null);
+    setIsImportModalOpen(true);
+  };
+
+  const openFreshAIGenerator = () => {
+    setPendingImportDraft(null);
+    setAiExpandDraft(null);
+    setAiSessionId((prev) => prev + 1);
+    setIsAIModalOpen(true);
+  };
+
+  const openExpandCourseWithAI = (courseDraft: RoadmapFileV1) => {
+    setPendingImportDraft(null);
+    setAiExpandDraft(courseDraft);
+    setAiSessionId((prev) => prev + 1);
+    setIsAIModalOpen(true);
+  };
+
+  const handleAIFinalizeDraft = (roadmap: RoadmapFileV1, sourceLabel: string) => {
+    setIsAIModalOpen(false);
+    setPendingImportDraft({ roadmap, sourceLabel });
+    setIsImportModalOpen(true);
+  };
+
+  const handleBackToAIRevision = () => {
+    setIsImportModalOpen(false);
+    setIsAIModalOpen(true);
+  };
 
   const loadCourses = async () => {
     if (!user) return;
@@ -63,9 +102,8 @@ export const MyLearningPage: React.FC = () => {
           onBack={() => {
             setSelectedCourse(null);
           }}
-          onOpenImport={() => {
-            setIsImportModalOpen(true);
-          }}
+          onOpenImport={openManualImport}
+          onOpenExpandWithAI={openExpandCourseWithAI}
           onCourseDeleted={() => {
             setSelectedCourse(null);
             loadCourses();
@@ -88,14 +126,24 @@ export const MyLearningPage: React.FC = () => {
               <h2 style={{ fontSize: '1.375rem', fontWeight: 800 }}>My Learning & Roadmap Management</h2>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
               <button
-                onClick={() => setIsImportModalOpen(true)}
+                type="button"
+                onClick={openFreshAIGenerator}
                 className="vlt-btn vlt-btn-primary"
-                style={{ padding: '8px 16px', fontSize: '0.875rem' }}
+                style={{ padding: '8px 16px', fontSize: '0.875rem', minHeight: 44 }}
               >
-                <Upload size={16} />
-                <span>Impor Roadmap (.json)</span>
+                <ListTree size={16} aria-hidden="true" />
+                <span>Susun dengan AI</span>
+              </button>
+              <button
+                type="button"
+                onClick={openManualImport}
+                className="vlt-btn vlt-btn-secondary"
+                style={{ padding: '8px 16px', fontSize: '0.875rem', minHeight: 44 }}
+              >
+                <Upload size={16} aria-hidden="true" />
+                <span>Impor JSON</span>
               </button>
             </div>
           </div>
@@ -195,10 +243,10 @@ export const MyLearningPage: React.FC = () => {
                 <EmptyState
                   icon={<BookOpen size={24} />}
                   title="Belum ada roadmap yang diimpor"
-                  description="Pilih atau seret file JSON roadmap berversi 1.0 untuk menambahkan course pertama Anda ke database Supabase."
+                  description="Susun roadmap baru dengan bantuan AI atau impor file JSON berversi 1.0 untuk menambahkan course pertama Anda."
                   action={{
-                    label: 'Impor File JSON Sekarang',
-                    onClick: () => setIsImportModalOpen(true),
+                    label: 'Susun Roadmap dengan AI',
+                    onClick: openFreshAIGenerator,
                   }}
                 />
               </div>
@@ -235,20 +283,37 @@ export const MyLearningPage: React.FC = () => {
       )}
 
       {/* 
-        MODAL DIALOG IMPORT JSON
+        MODAL DIALOG IMPORT JSON & AI ROADMAP GENERATOR
         Ditempatkan di luar kondisi selectedCourse sehingga SELALU TERSEDIA di DOM 
-        saat dipanggil baik dari halaman utama maupun dari tombol 'Impor Ulang' di halaman detail lesson.
+        saat dipanggil baik dari halaman utama maupun dari halaman detail course.
       */}
       {user && (
-        <RoadmapImportModal
-          isOpen={isImportModalOpen}
-          onClose={() => setIsImportModalOpen(false)}
-          userId={user.id}
-          onSuccess={() => {
-            loadCourses();
-            setDetailVersion((v) => v + 1);
-          }}
-        />
+        <>
+          <AIRoadmapModal
+            isOpen={isAIModalOpen}
+            sessionId={aiSessionId}
+            onClose={() => setIsAIModalOpen(false)}
+            initialCourseDraft={aiExpandDraft}
+            onFinalizeDraft={handleAIFinalizeDraft}
+          />
+          <RoadmapImportModal
+            isOpen={isImportModalOpen}
+            onClose={() => {
+              setIsImportModalOpen(false);
+              setPendingImportDraft(null);
+            }}
+            userId={user.id}
+            initialRoadmapData={pendingImportDraft?.roadmap ?? null}
+            initialSourceLabel={pendingImportDraft?.sourceLabel}
+            onBackToSource={pendingImportDraft ? handleBackToAIRevision : undefined}
+            onSuccess={() => {
+              setPendingImportDraft(null);
+              setAiExpandDraft(null);
+              loadCourses();
+              setDetailVersion((v) => v + 1);
+            }}
+          />
+        </>
       )}
     </div>
   );
