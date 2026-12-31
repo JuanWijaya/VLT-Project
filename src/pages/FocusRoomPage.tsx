@@ -1,35 +1,50 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Play, 
-  Pause, 
-  Square, 
-  RotateCcw, 
-  Coffee, 
-  Flame, 
-  ShieldAlert, 
+import {
+  Play,
+  Pause,
+  Square,
+  RotateCcw,
+  Coffee,
+  Flame,
+  ShieldAlert,
   Clock,
-  BookOpen,
   AlertTriangle,
-  History,
   XCircle,
   RefreshCw,
-  Bell
+  Bell,
 } from 'lucide-react';
 import { Card } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { EmptyState } from '../components/common/EmptyState';
 import { useAuth } from '../context/AuthContext';
 import { useFocus } from '../context/FocusContext';
-import { 
-  fetchCoursesWithLessons, 
+import {
+  fetchCoursesWithLessons,
   type CourseOption,
-  formatTimeLocal 
+  formatTimeLocal,
 } from '../lib/calendar/service';
-import type { 
-  FocusMode 
-} from '../types/focus';
+import type { FocusMode } from '../types/focus';
 
-export const FocusRoomPage: React.FC = () => {
+interface FocusRoomPageProps {
+  initialCourseId?: string | null;
+  onConsumeInitialCourse?: () => void;
+}
+
+function getStoredDuration(key: string, fallback: number): number {
+  try {
+    const raw = localStorage.getItem(key);
+    const parsed = raw ? parseInt(raw, 10) : NaN;
+    if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 180) return parsed;
+  } catch {
+    // Ignore
+  }
+  return fallback;
+}
+
+export const FocusRoomPage: React.FC<FocusRoomPageProps> = ({
+  initialCourseId = null,
+  onConsumeInitialCourse,
+}) => {
   const { user } = useAuth();
   const {
     activeSession,
@@ -47,38 +62,57 @@ export const FocusRoomPage: React.FC = () => {
     refreshRecentSessions,
   } = useFocus();
 
+  const defaultWorkMins = getStoredDuration('vlt-work-duration', 25);
+  const defaultBreakMins = getStoredDuration('vlt-break-duration', 5);
+
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<boolean>(false);
 
-  // New Session Configuration Form State (when no active session)
   const [selectedMode, setSelectedMode] = useState<FocusMode>('work');
-  const [targetMinutes, setTargetMinutes] = useState<number>(25);
-  const [customMinutesInput, setCustomMinutesInput] = useState<string>('25');
+  const [targetMinutes, setTargetMinutes] = useState<number>(defaultWorkMins);
+  const [customMinutesInput, setCustomMinutesInput] = useState<string>(String(defaultWorkMins));
   const [isCustomDuration, setIsCustomDuration] = useState<boolean>(false);
   const [sessionTitle, setSessionTitle] = useState<string>('');
-  const [selectedCourseId, setSelectedCourseId] = useState<string>('');
+  const [selectedCourseId, setSelectedCourseId] = useState<string>(initialCourseId || '');
   const [selectedLessonId, setSelectedLessonId] = useState<string>('');
   const [courseOptions, setCourseOptions] = useState<CourseOption[]>([]);
 
-  // Stop / Cancel Confirmation Dialogs
   const [confirmStopOpen, setConfirmStopOpen] = useState<boolean>(false);
   const [confirmCancelOpen, setConfirmCancelOpen] = useState<boolean>(false);
 
-  // Load course options
   useEffect(() => {
     if (!user) return;
     fetchCoursesWithLessons(user.id)
       .then(setCourseOptions)
-      .catch((err) => console.warn('[FocusRoom] Gagal memuat opsi kursus:', err));
+      .catch((err) => console.warn('[FocusRoom] Gagal memuat course:', err));
   }, [user]);
+
+  useEffect(() => {
+    if (!initialCourseId) return;
+    setSelectedCourseId(initialCourseId);
+    setSelectedLessonId('');
+    onConsumeInitialCourse?.();
+  }, [initialCourseId, onConsumeInitialCourse]);
+
+  useEffect(() => {
+    if (!confirmStopOpen && !confirmCancelOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !actionLoading) {
+        setConfirmStopOpen(false);
+        setConfirmCancelOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmStopOpen, confirmCancelOpen, actionLoading]);
 
   const handleStartSession = async () => {
     if (!user) return;
     setActionLoading(true);
     setErrorMessage(null);
 
-    const targetSec = isCustomDuration 
-      ? Math.max(60, (parseInt(customMinutesInput, 10) || 25) * 60)
+    const targetSec = isCustomDuration
+      ? Math.max(60, (parseInt(customMinutesInput, 10) || defaultWorkMins) * 60)
       : targetMinutes * 60;
 
     try {
@@ -100,7 +134,7 @@ export const FocusRoomPage: React.FC = () => {
     setActionLoading(true);
     try {
       await pauseSession();
-    } catch (err) {
+    } catch {
       setErrorMessage('Gagal menjeda sesi fokus.');
     } finally {
       setActionLoading(false);
@@ -111,7 +145,7 @@ export const FocusRoomPage: React.FC = () => {
     setActionLoading(true);
     try {
       await resumeSession();
-    } catch (err) {
+    } catch {
       setErrorMessage('Gagal melanjutkan sesi fokus.');
     } finally {
       setActionLoading(false);
@@ -123,7 +157,7 @@ export const FocusRoomPage: React.FC = () => {
     setConfirmStopOpen(false);
     try {
       await stopEarlySession();
-    } catch (err) {
+    } catch {
       setErrorMessage('Gagal menyelesaikan sesi fokus.');
     } finally {
       setActionLoading(false);
@@ -135,821 +169,554 @@ export const FocusRoomPage: React.FC = () => {
     setConfirmCancelOpen(false);
     try {
       await cancelSession();
-    } catch (err) {
+    } catch {
       setErrorMessage('Gagal membatalkan sesi fokus.');
     } finally {
       setActionLoading(false);
     }
   };
 
-  // ---------------------------------------------------------------------------
-  // Calculations for UI Display
-  // ---------------------------------------------------------------------------
-  const remainingSeconds = activeSession 
-    ? Math.max(0, activeSession.targetDurationSeconds - liveActualSeconds) 
-    : (isCustomDuration ? (parseInt(customMinutesInput, 10) || 25) * 60 : targetMinutes * 60);
+  const remainingSeconds = activeSession
+    ? Math.max(0, activeSession.targetDurationSeconds - liveActualSeconds)
+    : (isCustomDuration ? (parseInt(customMinutesInput, 10) || defaultWorkMins) : targetMinutes) * 60;
 
   const displayMinutes = Math.floor(remainingSeconds / 60);
   const displaySeconds = remainingSeconds % 60;
-  const formatTime = (m: number, s: number) => 
+  const formatTime = (m: number, s: number) =>
     `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
 
   const currentTargetSeconds = activeSession ? activeSession.targetDurationSeconds : targetMinutes * 60;
   const progressPercent = Math.min(100, (liveActualSeconds / Math.max(1, currentTargetSeconds)) * 100);
+  const selectedCourse = courseOptions.find((c) => c.id === selectedCourseId);
 
-  const selectedCourse = courseOptions.find(c => c.id === selectedCourseId);
+  const presets: Array<{ label: string; mode: FocusMode; mins: number; isCustom?: boolean }> = [
+    { label: `Fokus ${defaultWorkMins}m`, mode: 'work', mins: defaultWorkMins },
+    { label: 'Deep 50m', mode: 'work', mins: 50 },
+    { label: `Break ${defaultBreakMins}m`, mode: 'break', mins: defaultBreakMins },
+    { label: 'Break 15m', mode: 'long_break', mins: 15 },
+    { label: 'Kustom', mode: 'work', mins: defaultWorkMins, isCustom: true },
+  ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 24, paddingBottom: 40 }}>
-      {/* Header Info */}
-      <div style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 16,
-      }}>
-        <div>
-          <h2 style={{ fontSize: '1.375rem', fontWeight: 800 }}>Focus Room (Pomodoro Timer)</h2>
-        </div>
-
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {/* Clean Page Header */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {activeSession ? (
-            <Badge 
-              variant={activeSession.mode === 'work' ? 'primary' : 'emerald'} 
-              icon={activeSession.mode === 'work' ? <Flame size={13} /> : <Coffee size={13} />}
-            >
-              {activeSession.status === 'running' 
-                ? (activeSession.mode === 'work' ? 'Sedang Fokus (Berjalan)' : 'Sedang Istirahat (Berjalan)') 
-                : 'Sesi Dijeda'}
-            </Badge>
-          ) : (
-            <Badge variant="subtle" icon={<Clock size={13} />}>
-              Siap Memulai Sesi
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 800 }}>Focus Room</h1>
+          {activeSession && (
+            <Badge variant={activeSession.status === 'paused' ? 'amber' : activeSession.mode === 'work' ? 'primary' : 'emerald'}>
+              {activeSession.status === 'paused'
+                ? 'Dijeda'
+                : activeSession.mode === 'work'
+                  ? 'Berjalan'
+                  : 'Istirahat'}
             </Badge>
           )}
+        </div>
 
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {notificationPermission === 'default' && (
+            <button
+              type="button"
+              onClick={() => requestNotificationPermission()}
+              className="vlt-btn vlt-btn-secondary vlt-btn-sm"
+            >
+              <Bell size={14} aria-hidden="true" />
+              <span>Aktifkan Notifikasi</span>
+            </button>
+          )}
           <button
             type="button"
-            className="vlt-btn vlt-btn-secondary"
+            className="vlt-btn-icon"
             onClick={() => {
               refreshActiveSession();
               refreshRecentSessions();
             }}
-            title="Sinkronkan status dari server"
-            style={{ padding: '6px 12px', fontSize: '0.8125rem' }}
+            aria-label="Sinkronkan sesi fokus"
+            title="Sinkronkan"
           >
-            <RefreshCw size={14} className={loadingActive ? 'vlt-spin' : ''} />
-            <span>Sinkron</span>
+            <RefreshCw size={16} className={loadingActive ? 'vlt-spin' : ''} aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {/* Error Message Banner */}
       {errorMessage && (
-        <div style={{
-          background: 'var(--accent-rose-subtle)',
-          border: '1px solid rgba(244, 63, 94, 0.3)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '12px 16px',
-          color: 'var(--accent-rose-text)',
-          fontSize: '0.875rem',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-        }}>
-          <AlertTriangle size={18} style={{ flexShrink: 0 }} />
-          <span style={{ flex: 1 }}>{errorMessage}</span>
-          <button 
-            type="button" 
-            onClick={() => setErrorMessage(null)} 
-            style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontWeight: 700 }}
-          >
+        <div
+          role="alert"
+          style={{
+            background: 'var(--accent-rose-subtle)',
+            borderRadius: 'var(--radius-md)',
+            padding: '12px 16px',
+            color: 'var(--accent-rose-text)',
+            fontSize: '0.875rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <AlertTriangle size={16} aria-hidden="true" />
+            <span>{errorMessage}</span>
+          </span>
+          <button type="button" onClick={() => setErrorMessage(null)} aria-label="Tutup pesan kesalahan">
             ✕
           </button>
         </div>
       )}
 
-      {/* Recovery Banner (PRD FR-FOCUS-05 & Section 14.3) */}
       {activeSession && activeSession.status === 'paused' && (
-        <div style={{
-          background: 'rgba(245, 158, 11, 0.12)',
-          border: '1px solid rgba(245, 158, 11, 0.4)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '14px 18px',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-        }}>
+        <div
+          style={{
+            background: 'var(--accent-amber-subtle)',
+            borderRadius: 'var(--radius-lg)',
+            padding: '14px 18px',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <ShieldAlert size={20} style={{ color: 'var(--accent-amber)' }} />
-            <div>
-              <strong style={{ fontSize: '0.875rem', color: 'var(--text-primary)', display: 'block' }}>
-                Sesi Sebelumnya Dipulihkan (Status: Dijeda)
-              </strong>
-              <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                Durasi terlaksana: <strong>{Math.floor(liveActualSeconds / 60)}m {liveActualSeconds % 60}s</strong> dari target {Math.floor(activeSession.targetDurationSeconds / 60)} menit. Waktu saat browser ditutup tidak dihitung sebagai fokus.
-              </span>
-            </div>
+            <ShieldAlert size={18} style={{ color: 'var(--accent-amber-text)' }} aria-hidden="true" />
+            <span style={{ fontSize: '0.84rem', color: 'var(--accent-amber-text)' }}>
+              Sesi dijeda ({Math.floor(liveActualSeconds / 60)}m {liveActualSeconds % 60}d tercatat dari {Math.floor(activeSession.targetDurationSeconds / 60)}m).
+            </span>
           </div>
 
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button
-              type="button"
-              className="vlt-btn vlt-btn-primary"
-              onClick={handleResume}
-              disabled={actionLoading}
-              style={{ padding: '6px 14px', fontSize: '0.8125rem' }}
-            >
-              <Play size={14} />
-              <span>Lanjutkan Sesi</span>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="vlt-btn vlt-btn-primary vlt-btn-sm" onClick={handleResume} disabled={actionLoading}>
+              Lanjutkan
             </button>
-            <button
-              type="button"
-              className="vlt-btn vlt-btn-secondary"
-              onClick={() => setConfirmStopOpen(true)}
-              disabled={actionLoading}
-              style={{ padding: '6px 12px', fontSize: '0.8125rem' }}
-            >
-              <Square size={14} />
-              <span>Selesaikan Sekarang</span>
-            </button>
-            <button
-              type="button"
-              className="vlt-btn vlt-btn-subtle"
-              onClick={() => setConfirmCancelOpen(true)}
-              disabled={actionLoading}
-              style={{ padding: '6px 10px', fontSize: '0.8125rem', color: 'var(--accent-rose)' }}
-            >
-              Batalkan
+            <button type="button" className="vlt-btn vlt-btn-secondary vlt-btn-sm" onClick={() => setConfirmStopOpen(true)} disabled={actionLoading}>
+              Selesaikan
             </button>
           </div>
         </div>
       )}
 
-      {/* Main Timer Display Card */}
-      <div style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '48px 24px',
-        background: 'var(--bg-surface)',
-        borderRadius: 'var(--radius-xl)',
-        border: '1px solid var(--border-subtle)',
-        boxShadow: 'var(--shadow-md)',
-        position: 'relative',
-        overflow: 'hidden',
-      }}>
-        {/* Progress Bar Top */}
-        <div style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 5,
-          background: 'var(--bg-subtle)',
-        }}>
-          <div style={{
-            height: '100%',
-            width: `${progressPercent}%`,
-            background: (activeSession?.mode || selectedMode) === 'work' ? 'var(--primary)' : 'var(--accent-emerald)',
-            transition: 'width 0.5s ease',
-          }} />
-        </div>
-
-        {/* If NO Active Session: Configuration Preset Tabs */}
-        {!activeSession ? (
-          <div style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            justifyContent: 'center',
-            gap: 8,
-            marginBottom: 28,
-          }}>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedMode('work');
-                setTargetMinutes(25);
-                setIsCustomDuration(false);
-              }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '8px 18px',
-                borderRadius: 'var(--radius-full)',
-                fontSize: '0.875rem',
-                fontWeight: 600,
-                border: '1px solid',
-                borderColor: (!isCustomDuration && selectedMode === 'work' && targetMinutes === 25) ? 'var(--primary)' : 'var(--border-subtle)',
-                background: (!isCustomDuration && selectedMode === 'work' && targetMinutes === 25) ? 'var(--primary-subtle)' : 'var(--bg-subtle)',
-                color: (!isCustomDuration && selectedMode === 'work' && targetMinutes === 25) ? 'var(--primary)' : 'var(--text-secondary)',
-                cursor: 'pointer',
-              }}
-            >
-              <Flame size={15} />
-              Fokus (25m)
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedMode('work');
-                setTargetMinutes(50);
-                setIsCustomDuration(false);
-              }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '8px 18px',
-                borderRadius: 'var(--radius-full)',
-                fontSize: '0.875rem',
-                fontWeight: 600,
-                border: '1px solid',
-                borderColor: (!isCustomDuration && selectedMode === 'work' && targetMinutes === 50) ? 'var(--primary)' : 'var(--border-subtle)',
-                background: (!isCustomDuration && selectedMode === 'work' && targetMinutes === 50) ? 'var(--primary-subtle)' : 'var(--bg-subtle)',
-                color: (!isCustomDuration && selectedMode === 'work' && targetMinutes === 50) ? 'var(--primary)' : 'var(--text-secondary)',
-                cursor: 'pointer',
-              }}
-            >
-              <Flame size={15} />
-              Deep Work (50m)
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedMode('break');
-                setTargetMinutes(5);
-                setIsCustomDuration(false);
-              }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '8px 18px',
-                borderRadius: 'var(--radius-full)',
-                fontSize: '0.875rem',
-                fontWeight: 600,
-                border: '1px solid',
-                borderColor: (!isCustomDuration && selectedMode === 'break' && targetMinutes === 5) ? 'var(--accent-emerald)' : 'var(--border-subtle)',
-                background: (!isCustomDuration && selectedMode === 'break' && targetMinutes === 5) ? 'rgba(16, 185, 129, 0.12)' : 'var(--bg-subtle)',
-                color: (!isCustomDuration && selectedMode === 'break' && targetMinutes === 5) ? 'var(--accent-emerald)' : 'var(--text-secondary)',
-                cursor: 'pointer',
-              }}
-            >
-              <Coffee size={15} />
-              Istirahat (5m)
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedMode('long_break');
-                setTargetMinutes(15);
-                setIsCustomDuration(false);
-              }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '8px 18px',
-                borderRadius: 'var(--radius-full)',
-                fontSize: '0.875rem',
-                fontWeight: 600,
-                border: '1px solid',
-                borderColor: (!isCustomDuration && selectedMode === 'long_break') ? 'var(--accent-emerald)' : 'var(--border-subtle)',
-                background: (!isCustomDuration && selectedMode === 'long_break') ? 'rgba(16, 185, 129, 0.12)' : 'var(--bg-subtle)',
-                color: (!isCustomDuration && selectedMode === 'long_break') ? 'var(--accent-emerald)' : 'var(--text-secondary)',
-                cursor: 'pointer',
-              }}
-            >
-              <Coffee size={15} />
-              Istirahat Panjang (15m)
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setIsCustomDuration(true);
-              }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '8px 18px',
-                borderRadius: 'var(--radius-full)',
-                fontSize: '0.875rem',
-                fontWeight: 600,
-                border: '1px solid',
-                borderColor: isCustomDuration ? 'var(--primary)' : 'var(--border-subtle)',
-                background: isCustomDuration ? 'var(--primary-subtle)' : 'var(--bg-subtle)',
-                color: isCustomDuration ? 'var(--primary)' : 'var(--text-secondary)',
-                cursor: 'pointer',
-              }}
-            >
-              Kustom
-            </button>
-          </div>
-        ) : (
-          /* When In Active Session: Show Mode & Linked Info */
-          <div style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 6,
-            marginBottom: 24,
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Badge 
-                variant={activeSession.mode === 'work' ? 'primary' : 'emerald'} 
-                icon={activeSession.mode === 'work' ? <Flame size={14} /> : <Coffee size={14} />}
-              >
-                {activeSession.mode === 'work' ? 'Sesi Fokus Terjadwal' : 'Sesi Istirahat'}
-              </Badge>
-              {activeSession.status === 'paused' && (
-                <Badge variant="amber">Dijeda</Badge>
-              )}
-            </div>
-
-            <h3 style={{ fontSize: '1.125rem', fontWeight: 700, margin: '4px 0 0', textAlign: 'center' }}>
-              {activeSession.title || (activeSession.lessonTitle ? `${activeSession.lessonTitle}` : 'Sesi Fokus Mandiri')}
-            </h3>
-
-            {activeSession.courseTitle && (
-              <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                📚 {activeSession.courseTitle} {activeSession.lessonTitle ? `› ${activeSession.lessonTitle}` : ''}
-              </span>
-            )}
-          </div>
-        )}
-
-        {/* Digital Clock Display */}
-        <div style={{
-          fontSize: 'clamp(4.5rem, 15vw, 8rem)',
-          fontWeight: 800,
-          fontFamily: 'var(--font-mono)',
-          color: activeSession?.status === 'paused' ? 'var(--text-tertiary)' : 'var(--text-primary)',
-          letterSpacing: '-0.04em',
-          lineHeight: 1,
-          marginBottom: 32,
-          userSelect: 'none',
-          transition: 'color var(--transition-fast)',
-        }}>
-          {formatTime(displayMinutes, displaySeconds)}
-        </div>
-
-        {/* Timer Action Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', justifyContent: 'center' }}>
-          {!activeSession ? (
-            <button
-              type="button"
-              onClick={handleStartSession}
-              disabled={actionLoading}
-              className="vlt-btn vlt-btn-primary"
-              style={{ padding: '14px 36px', fontSize: '1rem', borderRadius: 'var(--radius-full)' }}
-            >
-              <Play size={20} />
-              <span>{actionLoading ? 'Menyiapkan...' : 'Mulai Sesi Fokus'}</span>
-            </button>
-          ) : (
-            <>
-              {activeSession.status === 'running' ? (
-                <button
-                  type="button"
-                  onClick={handlePause}
-                  disabled={actionLoading}
-                  className="vlt-btn vlt-btn-secondary"
-                  style={{ padding: '14px 32px', fontSize: '1rem', borderRadius: 'var(--radius-full)' }}
-                >
-                  <Pause size={20} />
-                  <span>Jeda (Pause)</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleResume}
-                  disabled={actionLoading}
-                  className="vlt-btn vlt-btn-primary"
-                  style={{ padding: '14px 32px', fontSize: '1rem', borderRadius: 'var(--radius-full)' }}
-                >
-                  <Play size={20} />
-                  <span>Lanjutkan</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setConfirmStopOpen(true)}
-                disabled={actionLoading}
-                className="vlt-btn vlt-btn-secondary"
-                style={{ padding: '14px 24px', fontSize: '0.9375rem', borderRadius: 'var(--radius-full)' }}
-                title="Hentikan lebih awal dan simpan durasi aktual yang valid"
-              >
-                <Square size={18} />
-                <span>Selesai Lebih Awal</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setConfirmCancelOpen(true)}
-                disabled={actionLoading}
-                className="vlt-btn vlt-btn-subtle"
-                style={{ padding: '14px', borderRadius: 'var(--radius-full)', color: 'var(--accent-rose)' }}
-                title="Batalkan sesi tanpa mencatat waktu"
-              >
-                <RotateCcw size={18} />
-              </button>
-            </>
-          )}
-        </div>
-
-        {/* Live Actual Focus Counter & Background Status */}
-        {activeSession && (
-          <div style={{
-            marginTop: 28,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 10,
-          }}>
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              fontSize: '0.8125rem',
-              color: 'var(--text-secondary)',
-            }}>
-              <Clock size={15} style={{ color: 'var(--primary)' }} />
-              <span>
-                Fokus aktual yang sudah tercatat: <strong>{Math.floor(liveActualSeconds / 60)}m {liveActualSeconds % 60}s</strong>
-              </span>
-            </div>
-
-            {activeSession.status === 'running' && (
-              <div style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 8,
-                fontSize: '0.75rem',
-                color: 'var(--accent-emerald)',
-                background: 'rgba(16, 185, 129, 0.1)',
-                padding: '5px 14px',
-                borderRadius: 'var(--radius-full)',
-                fontWeight: 500,
-              }}>
-                <span className="status-dot-pulse" style={{ width: 7, height: 7, background: 'var(--accent-emerald)' }} />
-                <span>Timer tetap aktif di latar belakang saat Anda berpindah tab atau membuka aplikasi lain</span>
-              </div>
-            )}
-
-            {notificationPermission === 'granted' ? (
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Bell size={13} style={{ color: 'var(--accent-emerald)' }} />
-                <span>Notifikasi desktop aktif saat sesi tuntas</span>
-              </div>
-            ) : notificationPermission === 'default' ? (
-              <button
-                type="button"
-                onClick={() => requestNotificationPermission()}
-                className="vlt-btn vlt-btn-subtle vlt-btn-xs"
-                style={{ fontSize: '0.75rem', gap: 6, display: 'inline-flex', alignItems: 'center' }}
-                title="Izinkan notifikasi desktop untuk pemberitahuan saat sesi Pomodoro selesai"
-              >
-                <Bell size={13} />
-                <span>Aktifkan Notifikasi Desktop Saat Selesai</span>
-              </button>
-            ) : null}
-          </div>
-        )}
-
-        {!activeSession && notificationPermission === 'default' && (
-          <button
-            type="button"
-            onClick={() => requestNotificationPermission()}
-            className="vlt-btn vlt-btn-subtle vlt-btn-xs"
-            style={{ marginTop: 22, fontSize: '0.75rem', gap: 6, display: 'inline-flex', alignItems: 'center' }}
-            title="Dapatkan notifikasi sistem saat timer selesai meski Anda sedang membuka aplikasi lain"
-          >
-            <Bell size={13} />
-            <span>Aktifkan Notifikasi Desktop Saat Selesai</span>
-          </button>
-        )}
-      </div>
-
-      {/* Optional Course / Lesson Linking Form (When starting a new session) */}
-      {!activeSession && (
-        <Card>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-            <BookOpen size={18} style={{ color: 'var(--primary)' }} />
-            <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0 }}>
-              Kaitkan Sesi ke Roadmap (Opsional — FR-FOCUS-03)
-            </h3>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
-            {/* Custom Minutes (If selected) */}
-            {isCustomDuration && (
-              <div>
-                <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
-                  Durasi Kustom (Menit)
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="180"
-                  value={customMinutesInput}
-                  onChange={(e) => setCustomMinutesInput(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '9px 12px',
-                    borderRadius: 'var(--radius-md)',
-                    border: '1px solid var(--border-medium)',
-                    background: 'var(--bg-base)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.875rem',
-                    outline: 'none',
-                  }}
-                />
-              </div>
-            )}
-
-            {/* Title / Topic */}
-            <div>
-              <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
-                Topik / Aktivitas (Opsional)
-              </label>
-              <input
-                type="text"
-                placeholder="Contoh: Eksplorasi React 19 Actions"
-                value={sessionTitle}
-                onChange={(e) => setSessionTitle(e.target.value)}
+      {/* Balanced 2-Column Layout: Timer + Course Linking (Left) | Recent History (Right) */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
+          gap: 20,
+          alignItems: 'start',
+        }}
+      >
+        {/* Left Column: Timer + Linking */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <Card style={{ padding: 28, position: 'relative', overflow: 'hidden' }}>
+            {/* Top Progress Strip */}
+            <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 4, background: 'var(--bg-subtle)' }}>
+              <div
                 style={{
-                  width: '100%',
-                  padding: '9px 12px',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-medium)',
-                  background: 'var(--bg-base)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.875rem',
-                  outline: 'none',
+                  height: '100%',
+                  width: `${progressPercent}%`,
+                  background: (activeSession?.mode || selectedMode) === 'work' ? 'var(--primary)' : 'var(--accent-emerald)',
+                  transition: 'width 0.4s ease',
                 }}
               />
             </div>
 
-            {/* Course Selector */}
-            <div>
-              <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
-                Pilih Course
-              </label>
-              <select
-                value={selectedCourseId}
-                onChange={(e) => {
-                  setSelectedCourseId(e.target.value);
-                  setSelectedLessonId('');
-                }}
+            {!activeSession ? (
+              <div
+                role="tablist"
+                aria-label="Preset durasi Pomodoro"
                 style={{
-                  width: '100%',
-                  padding: '9px 12px',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  justifyContent: 'center',
+                  gap: 6,
+                  background: 'var(--bg-subtle)',
+                  padding: 4,
                   borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-medium)',
-                  background: 'var(--bg-base)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.875rem',
-                  outline: 'none',
+                  marginBottom: 24,
                 }}
               >
-                <option value="">⚪ Sesi Mandiri (Tanpa Course)</option>
-                {courseOptions.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    📚 {c.title}
-                  </option>
-                ))}
-              </select>
+                {presets.map((p) => {
+                  const isActive = p.isCustom
+                    ? isCustomDuration
+                    : !isCustomDuration && selectedMode === p.mode && targetMinutes === p.mins;
+                  return (
+                    <button
+                      key={p.label}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => {
+                        if (p.isCustom) {
+                          setIsCustomDuration(true);
+                          setSelectedMode('work');
+                        } else {
+                          setIsCustomDuration(false);
+                          setSelectedMode(p.mode);
+                          setTargetMinutes(p.mins);
+                        }
+                      }}
+                      style={{
+                        flex: '1 1 auto',
+                        minHeight: 36,
+                        padding: '6px 12px',
+                        borderRadius: 'var(--radius-sm)',
+                        background: isActive ? 'var(--bg-surface)' : 'transparent',
+                        color: isActive ? 'var(--primary)' : 'var(--text-secondary)',
+                        fontSize: '0.8125rem',
+                        fontWeight: isActive ? 700 : 500,
+                        boxShadow: isActive ? 'var(--shadow-sm)' : 'none',
+                      }}
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div style={{ textAlign: 'center', marginBottom: 16 }}>
+                <h2 style={{ fontSize: '1.05rem', fontWeight: 700 }}>
+                  {activeSession.title || activeSession.lessonTitle || 'Sesi Fokus'}
+                </h2>
+                {activeSession.courseTitle && (
+                  <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: 3 }}>
+                    {activeSession.courseTitle}
+                    {activeSession.lessonTitle ? ` · ${activeSession.lessonTitle}` : ''}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Timer Clock */}
+            <div
+              className="tabular-nums"
+              style={{
+                textAlign: 'center',
+                fontSize: 'clamp(3.75rem, 11vw, 5.75rem)',
+                fontWeight: 800,
+                color: activeSession?.status === 'paused' ? 'var(--text-tertiary)' : 'var(--text-primary)',
+                letterSpacing: '-0.03em',
+                lineHeight: 1.05,
+                marginBottom: 24,
+                userSelect: 'none',
+              }}
+            >
+              {formatTime(displayMinutes, displaySeconds)}
             </div>
 
-            {/* Lesson Selector */}
-            <div>
-              <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
-                Pilih Lesson (Opsional)
-              </label>
-              <select
-                value={selectedLessonId}
-                disabled={!selectedCourseId || !selectedCourse || selectedCourse.lessons.length === 0}
-                onChange={(e) => setSelectedLessonId(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '9px 12px',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-medium)',
-                  background: 'var(--bg-base)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.875rem',
-                  outline: 'none',
-                  opacity: !selectedCourseId ? 0.6 : 1,
-                }}
-              >
-                <option value="">Seluruh Course / Umum</option>
-                {selectedCourse?.lessons.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.orderIndex}. {l.title}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </Card>
-      )}
+            {/* Timer Controls */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+              {!activeSession ? (
+                <button
+                  type="button"
+                  onClick={handleStartSession}
+                  disabled={actionLoading}
+                  className="vlt-btn vlt-btn-primary"
+                  style={{ minWidth: 180, minHeight: 44 }}
+                >
+                  <Play size={17} aria-hidden="true" />
+                  <span>{actionLoading ? 'Menyiapkan...' : 'Mulai Sesi'}</span>
+                </button>
+              ) : (
+                <>
+                  {activeSession.status === 'running' ? (
+                    <button
+                      type="button"
+                      onClick={handlePause}
+                      disabled={actionLoading}
+                      className="vlt-btn vlt-btn-secondary"
+                      style={{ minHeight: 44, paddingInline: 24 }}
+                    >
+                      <Pause size={17} aria-hidden="true" />
+                      <span>Jeda</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleResume}
+                      disabled={actionLoading}
+                      className="vlt-btn vlt-btn-primary"
+                      style={{ minHeight: 44, paddingInline: 24 }}
+                    >
+                      <Play size={17} aria-hidden="true" />
+                      <span>Lanjutkan</span>
+                    </button>
+                  )}
 
-      {/* Session History Section */}
-      <Card>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <History size={18} style={{ color: 'var(--primary)' }} />
-            <h3 style={{ fontSize: '1.0625rem', fontWeight: 700, margin: 0 }}>
-              Riwayat Sesi Fokus Terbaru
-            </h3>
-          </div>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
-            Menyimpan durasi aktual valid
-          </span>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmStopOpen(true)}
+                    disabled={actionLoading}
+                    className="vlt-btn vlt-btn-secondary"
+                    style={{ minHeight: 44 }}
+                  >
+                    <Square size={15} aria-hidden="true" />
+                    <span>Selesai</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setConfirmCancelOpen(true)}
+                    disabled={actionLoading}
+                    className="vlt-btn-icon"
+                    style={{ minWidth: 44, minHeight: 44, color: 'var(--accent-rose)' }}
+                    aria-label="Batalkan sesi"
+                    title="Batalkan sesi"
+                  >
+                    <RotateCcw size={17} aria-hidden="true" />
+                  </button>
+                </>
+              )}
+            </div>
+
+            {activeSession && (
+              <div style={{ marginTop: 18, textAlign: 'center', fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
+                Tercatat: <strong className="tabular-nums">{Math.floor(liveActualSeconds / 60)}m {liveActualSeconds % 60}d</strong>
+              </div>
+            )}
+          </Card>
+
+          {/* Compact Course / Lesson Linking */}
+          {!activeSession && (
+            <Card style={{ padding: 20 }}>
+              <h2 style={{ fontSize: '0.95rem', fontWeight: 700, marginBottom: 14 }}>
+                Detail Sesi (Opsional)
+              </h2>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+                {isCustomDuration && (
+                  <div>
+                    <label htmlFor="vlt-focus-custom-mins" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
+                      Durasi (Menit)
+                    </label>
+                    <input
+                      id="vlt-focus-custom-mins"
+                      type="number"
+                      min="1"
+                      max="180"
+                      className="vlt-input"
+                      value={customMinutesInput}
+                      onChange={(e) => setCustomMinutesInput(e.target.value)}
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label htmlFor="vlt-focus-topic" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
+                    Topik
+                  </label>
+                  <input
+                    id="vlt-focus-topic"
+                    type="text"
+                    className="vlt-input"
+                    placeholder="Contoh: Latihan SQL Join"
+                    value={sessionTitle}
+                    onChange={(e) => setSessionTitle(e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="vlt-focus-course" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
+                    Course
+                  </label>
+                  <select
+                    id="vlt-focus-course"
+                    className="vlt-select"
+                    value={selectedCourseId}
+                    onChange={(e) => {
+                      setSelectedCourseId(e.target.value);
+                      setSelectedLessonId('');
+                    }}
+                  >
+                    <option value="">Sesi mandiri</option>
+                    {courseOptions.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="vlt-focus-lesson" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
+                    Lesson
+                  </label>
+                  <select
+                    id="vlt-focus-lesson"
+                    className="vlt-select"
+                    value={selectedLessonId}
+                    disabled={!selectedCourseId || !selectedCourse || selectedCourse.lessons.length === 0}
+                    onChange={(e) => setSelectedLessonId(e.target.value)}
+                  >
+                    <option value="">Seluruh course</option>
+                    {selectedCourse?.lessons.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.orderIndex}. {l.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </Card>
+          )}
         </div>
 
-        {recentSessions.length === 0 ? (
-          <EmptyState
-            icon={<Clock size={28} />}
-            title="Belum ada riwayat sesi fokus"
-            description="Mulai sesi fokus pertama Anda di atas untuk mencatat waktu belajar aktual."
-          />
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {recentSessions.map((session) => {
-              const actualMins = Math.floor(session.actualDurationSeconds / 60);
-              const targetMins = Math.floor(session.targetDurationSeconds / 60);
-              const isWork = session.mode === 'work';
-              const isCancelled = session.status === 'cancelled';
+        {/* Right Column: Recent Sessions */}
+        <Card style={{ padding: 20 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+            <h2 style={{ fontSize: '1rem', fontWeight: 700 }}>Riwayat Terbaru</h2>
+            <span className="tabular-nums" style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)' }}>
+              {recentSessions.length} sesi
+            </span>
+          </div>
 
-              return (
-                <div
-                  key={session.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '12px 16px',
-                    borderRadius: 'var(--radius-md)',
-                    background: 'var(--bg-subtle)',
-                    border: '1px solid var(--border-subtle)',
-                    gap: 12,
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <div style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: '50%',
-                      background: isCancelled ? 'rgba(244, 63, 94, 0.12)' : isWork ? 'var(--primary-subtle)' : 'rgba(16, 185, 129, 0.12)',
-                      color: isCancelled ? 'var(--accent-rose)' : isWork ? 'var(--primary)' : 'var(--accent-emerald)',
+          {recentSessions.length === 0 ? (
+            <EmptyState
+              compact
+              icon={<Clock size={20} />}
+              title="Belum ada riwayat sesi"
+              description="Sesi fokus yang selesai akan tercatat otomatis di sini."
+            />
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              {recentSessions.map((session) => {
+                const actualMins = Math.floor(session.actualDurationSeconds / 60);
+                const targetMins = Math.floor(session.targetDurationSeconds / 60);
+                const isWork = session.mode === 'work';
+                const isCancelled = session.status === 'cancelled';
+
+                return (
+                  <div
+                    key={session.id}
+                    style={{
                       display: 'flex',
                       alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                      {isCancelled ? <XCircle size={16} /> : isWork ? <Flame size={16} /> : <Coffee size={16} />}
-                    </div>
-
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: '0.875rem', fontWeight: 600 }}>
-                          {session.title || session.lessonTitle || (isWork ? 'Sesi Fokus Mandiri' : 'Sesi Istirahat')}
-                        </span>
-                        <Badge variant={isCancelled ? 'rose' : isWork ? 'primary' : 'emerald'}>
-                          {isCancelled ? 'Dibatalkan' : isWork ? 'Fokus' : 'Istirahat'}
-                        </Badge>
+                      justifyContent: 'space-between',
+                      gap: 12,
+                      padding: '11px 0',
+                      borderBottom: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                      <div
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: '10px',
+                          background: isCancelled
+                            ? 'var(--accent-rose-subtle)'
+                            : isWork
+                              ? 'var(--primary-subtle)'
+                              : 'var(--accent-emerald-subtle)',
+                          color: isCancelled
+                            ? 'var(--accent-rose)'
+                            : isWork
+                              ? 'var(--primary)'
+                              : 'var(--accent-emerald)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                        aria-hidden="true"
+                      >
+                        {isCancelled ? <XCircle size={15} /> : isWork ? <Flame size={15} /> : <Coffee size={15} />}
                       </div>
 
-                      {session.courseTitle && (
-                        <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
-                          📚 {session.courseTitle} {session.lessonTitle ? `› ${session.lessonTitle}` : ''}
-                        </span>
-                      )}
+                      <div style={{ minWidth: 0 }}>
+                        <div
+                          style={{
+                            fontSize: '0.875rem',
+                            fontWeight: 600,
+                            color: 'var(--text-primary)',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {session.title || session.lessonTitle || (isWork ? 'Sesi Fokus' : 'Istirahat')}
+                        </div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
+                          {session.courseTitle
+                            ? session.courseTitle
+                            : isCancelled
+                              ? 'Dibatalkan'
+                              : isWork
+                                ? 'Mandiri'
+                                : 'Istirahat'}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                      <div className="tabular-nums" style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                        {actualMins}m <span style={{ fontWeight: 500, color: 'var(--text-tertiary)' }}>/ {targetMins}m</span>
+                      </div>
+                      <div className="tabular-nums" style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
+                        {new Date(session.startTime).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}, {formatTimeLocal(session.startTime)}
+                      </div>
                     </div>
                   </div>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+      </div>
 
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: '0.875rem', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
-                      {actualMins}m <span style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-tertiary)' }}>/ {targetMins}m</span>
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
-                      {new Date(session.startTime).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}, {formatTimeLocal(session.startTime)}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Card>
-
-
-      {/* Confirmation Modal: Selesai Lebih Awal (Stop Early) */}
+      {/* Stop Early Modal */}
       {confirmStopOpen && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0, 0, 0, 0.65)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 100,
-          padding: 16,
-        }}>
-          <div style={{
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-subtle)',
-            borderRadius: 'var(--radius-xl)',
-            padding: 24,
-            maxWidth: 440,
-            width: '100%',
-            boxShadow: 'var(--shadow-xl)',
-          }}>
-            <h3 style={{ fontSize: '1.125rem', fontWeight: 700, marginBottom: 10 }}>
-              Selesaikan Sesi Lebih Awal?
+        <div
+          className="vlt-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Konfirmasi selesaikan sesi"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !actionLoading) setConfirmStopOpen(false);
+          }}
+        >
+          <div className="vlt-modal-panel" style={{ maxWidth: 420, padding: 22 }}>
+            <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: 8 }}>
+              Selesaikan sesi sekarang?
             </h3>
-            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: 20 }}>
-              Durasi fokus aktual yang sudah berjalan selama <strong>{Math.floor(liveActualSeconds / 60)} menit {liveActualSeconds % 60} detik</strong> akan tetap dicatat ke dalam riwayat belajar Anda.
+            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: 20 }}>
+              Durasi tercatat <strong>{Math.floor(liveActualSeconds / 60)} menit {liveActualSeconds % 60} detik</strong> akan disimpan ke riwayat.
             </p>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-              <button
-                type="button"
-                className="vlt-btn vlt-btn-secondary"
-                onClick={() => setConfirmStopOpen(false)}
-              >
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="vlt-btn vlt-btn-secondary vlt-btn-sm" onClick={() => setConfirmStopOpen(false)}>
                 Kembali
               </button>
-              <button
-                type="button"
-                className="vlt-btn vlt-btn-primary"
-                onClick={handleStopEarlyConfirm}
-                disabled={actionLoading}
-              >
-                {actionLoading ? 'Menyimpan...' : 'Ya, Selesaikan & Simpan'}
+              <button type="button" className="vlt-btn vlt-btn-primary vlt-btn-sm" onClick={handleStopEarlyConfirm} disabled={actionLoading}>
+                {actionLoading ? 'Menyimpan...' : 'Simpan Sesi'}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Confirmation Modal: Batalkan Sesi (Cancel) */}
+      {/* Cancel Session Modal */}
       {confirmCancelOpen && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0, 0, 0, 0.65)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 100,
-          padding: 16,
-        }}>
-          <div style={{
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-subtle)',
-            borderRadius: 'var(--radius-xl)',
-            padding: 24,
-            maxWidth: 440,
-            width: '100%',
-            boxShadow: 'var(--shadow-xl)',
-          }}>
-            <h3 style={{ fontSize: '1.125rem', fontWeight: 700, marginBottom: 10, color: 'var(--accent-rose)' }}>
-              Batalkan Sesi Fokus?
+        <div
+          className="vlt-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Konfirmasi batalkan sesi"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !actionLoading) setConfirmCancelOpen(false);
+          }}
+        >
+          <div className="vlt-modal-panel" style={{ maxWidth: 420, padding: 22 }}>
+            <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: 8, color: 'var(--accent-rose)' }}>
+              Batalkan sesi fokus?
             </h3>
-            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: 20 }}>
-              Sesi ini akan dibatalkan dan waktu yang berjalan tidak akan dihitung ke dalam statistik total waktu fokus.
+            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: 20 }}>
+              Waktu yang berjalan tidak akan dimasukkan ke total fokus.
             </p>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-              <button
-                type="button"
-                className="vlt-btn vlt-btn-secondary"
-                onClick={() => setConfirmCancelOpen(false)}
-              >
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="vlt-btn vlt-btn-secondary vlt-btn-sm" onClick={() => setConfirmCancelOpen(false)}>
                 Lanjutkan Sesi
               </button>
-              <button
-                type="button"
-                className="vlt-btn"
-                style={{ background: 'var(--accent-rose)', color: '#fff', border: 'none' }}
-                onClick={handleCancelSessionConfirm}
-                disabled={actionLoading}
-              >
-                {actionLoading ? 'Membatalkan...' : 'Ya, Batalkan'}
+              <button type="button" className="vlt-btn vlt-btn-danger vlt-btn-sm" onClick={handleCancelSessionConfirm} disabled={actionLoading}>
+                {actionLoading ? 'Membatalkan...' : 'Batalkan'}
               </button>
             </div>
           </div>

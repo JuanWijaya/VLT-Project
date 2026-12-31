@@ -8,28 +8,31 @@ import './layout.css';
 interface AppLayoutProps {
   currentPage: NavPage;
   onNavigate: (page: NavPage) => void;
+  onOpenCourse: (courseId: string) => void;
   children: React.ReactNode;
 }
 
 export const AppLayout: React.FC<AppLayoutProps> = ({
   currentPage,
   onNavigate,
+  onOpenCourse,
   children,
 }) => {
   return (
     <div className="app-container">
-      {/* Desktop Navigation Sidebar */}
       <Sidebar currentPage={currentPage} onNavigate={onNavigate} />
 
-      {/* Main Content Area */}
       <div className="main-content-area">
-        <Header currentPage={currentPage} onNavigate={onNavigate} />
-        
-        <main className="page-wrapper animate-fade-in" key={currentPage}>
+        <Header
+          currentPage={currentPage}
+          onNavigate={onNavigate}
+          onOpenCourse={onOpenCourse}
+        />
+
+        <main className="page-wrapper" key={currentPage}>
           {children}
         </main>
 
-        {/* Mobile Bottom Navigation */}
         <MobileNav currentPage={currentPage} onNavigate={onNavigate} />
       </div>
     </div>

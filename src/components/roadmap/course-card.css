@@ -1,0 +1,116 @@
+/* Course Card with Drag-and-Drop Priority Reordering */
+
+.vlt-course-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    opacity var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.vlt-course-card.is-dragging {
+  opacity: 0.42;
+  border-color: var(--primary);
+}
+
+.vlt-course-card.is-drag-over {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--primary-subtle);
+  background: var(--primary-subtle);
+}
+
+.vlt-course-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px 0 10px;
+}
+
+.vlt-course-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text-tertiary);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+@media (max-width: 767px) {
+  .vlt-course-drag-handle {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+.vlt-course-drag-handle:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.vlt-course-drag-handle:active {
+  cursor: grabbing;
+  background: var(--bg-hover);
+  color: var(--primary);
+}
+
+.vlt-course-rank {
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.vlt-course-pct {
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.vlt-course-pct.is-completed {
+  color: var(--accent-emerald);
+}
+
+.vlt-course-card-body {
+  flex: 1;
+  width: 100%;
+  text-align: left;
+  padding: 8px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.vlt-course-title {
+  font-size: 1.025rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.35;
+  transition: color var(--transition-fast);
+}
+
+.vlt-course-card-body:hover .vlt-course-title {
+  color: var(--primary);
+}
+
+.vlt-course-desc {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 6px;
+}

@@ -1,108 +1,147 @@
 import React from 'react';
-import { 
-  BookOpen, 
-  ArrowRight, 
-  Layers
-} from 'lucide-react';
-import { Card } from '../common/Card';
-import { Badge } from '../common/Badge';
+import { GripVertical } from 'lucide-react';
 import type { EnrichedCourse } from '../../lib/roadmap/types';
+import './course-card.css';
 
 interface CourseCardProps {
   course: EnrichedCourse;
+  index: number;
+  totalCount: number;
+  isDragging?: boolean;
+  isDragOver?: boolean;
   onSelect: (course: EnrichedCourse) => void;
+  onDragStart?: (courseId: string, e: React.DragEvent<HTMLDivElement>) => void;
+  onDragOver?: (courseId: string, e: React.DragEvent<HTMLDivElement>) => void;
+  onDragLeave?: (courseId: string) => void;
+  onDrop?: (courseId: string, e: React.DragEvent<HTMLDivElement>) => void;
+  onDragEnd?: () => void;
+  onTouchDragStart?: (courseId: string, e: React.TouchEvent<HTMLButtonElement>) => void;
+  onTouchDragMove?: (e: React.TouchEvent<HTMLButtonElement>) => void;
+  onTouchDragEnd?: () => void;
+  onKeyboardMove?: (courseId: string, direction: 'prev' | 'next') => void;
 }
 
-export const CourseCard: React.FC<CourseCardProps> = ({ course, onSelect }) => {
+export const CourseCard: React.FC<CourseCardProps> = ({
+  course,
+  index,
+  totalCount,
+  isDragging = false,
+  isDragOver = false,
+  onSelect,
+  onDragStart,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onDragEnd,
+  onTouchDragStart,
+  onTouchDragMove,
+  onTouchDragEnd,
+  onKeyboardMove,
+}) => {
   const isCompleted = course.totalLessons > 0 && course.completedLessons === course.totalLessons;
+  const canReorder = totalCount > 1;
+
+  const handleGripKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (!onKeyboardMove || !canReorder) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      onKeyboardMove(course.id, 'prev');
+    } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      onKeyboardMove(course.id, 'next');
+    }
+  };
 
   return (
-    <Card hoverable style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      {/* Top Header */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}>
-        <div style={{
-          width: 36,
-          height: 36,
-          borderRadius: 'var(--radius-md)',
-          background: isCompleted ? 'var(--accent-emerald-subtle)' : 'var(--primary-subtle)',
-          color: isCompleted ? 'var(--accent-emerald)' : 'var(--primary)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexShrink: 0,
-        }}>
-          <BookOpen size={20} />
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Badge variant={isCompleted ? 'emerald' : 'primary'}>
-            {course.progressPercentage}% Selesai
-          </Badge>
-        </div>
-      </div>
-
-      {/* Title & Description */}
-      <h3 style={{ fontSize: '1.0625rem', fontWeight: 700, marginBottom: 6, color: 'var(--text-primary)' }}>
-        {course.title}
-      </h3>
-      <p style={{
-        fontSize: '0.8125rem',
-        color: 'var(--text-secondary)',
-        lineHeight: 1.5,
-        marginBottom: 16,
-        flex: 1,
-        display: '-webkit-box',
-        WebkitLineClamp: 2,
-        WebkitBoxOrient: 'vertical',
-        overflow: 'hidden',
-      }}>
-        {course.description || 'Tidak ada deskripsi course.'}
-      </p>
-
-      {/* Progress Bar (FR-LEARN-06) */}
-      <div style={{ marginBottom: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', marginBottom: 6 }}>
-          <span style={{ color: 'var(--text-tertiary)', display: 'flex', alignItems: 'center', gap: 4 }}>
-            <Layers size={13} /> {course.completedLessons} dari {course.totalLessons} lesson selesai
+    <div
+      data-course-id={course.id}
+      draggable={canReorder}
+      onDragStart={(e) => onDragStart?.(course.id, e)}
+      onDragOver={(e) => onDragOver?.(course.id, e)}
+      onDragLeave={() => onDragLeave?.(course.id)}
+      onDrop={(e) => onDrop?.(course.id, e)}
+      onDragEnd={() => onDragEnd?.()}
+      className={`vlt-card vlt-card-hover vlt-course-card ${isDragging ? 'is-dragging' : ''} ${
+        isDragOver ? 'is-drag-over' : ''
+      }`}
+    >
+      {/* Top Bar: Drag Handle + Percentage */}
+      <div className="vlt-course-card-top">
+        {canReorder ? (
+          <button
+            type="button"
+            className="vlt-course-drag-handle"
+            aria-label={`Atur urutan prioritas ${course.title} (posisi ${index + 1} dari ${totalCount}). Seret atau tekan tombol panah.`}
+            title="Seret untuk atur prioritas (atau tekan tombol panah)"
+            onKeyDown={handleGripKeyDown}
+            onTouchStart={(e) => onTouchDragStart?.(course.id, e)}
+            onTouchMove={(e) => onTouchDragMove?.(e)}
+            onTouchEnd={() => onTouchDragEnd?.()}
+          >
+            <GripVertical size={16} aria-hidden="true" />
+            <span className="vlt-course-rank">#{index + 1}</span>
+          </button>
+        ) : (
+          <span className="vlt-course-rank" style={{ paddingLeft: 10, color: 'var(--text-tertiary)' }}>
+            #1
           </span>
-          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-            {course.progressPercentage}%
-          </span>
-        </div>
-        <div style={{
-          height: 6,
-          width: '100%',
-          background: 'var(--bg-subtle)',
-          borderRadius: 'var(--radius-full)',
-          overflow: 'hidden',
-        }}>
-          <div style={{
-            height: '100%',
-            width: `${course.progressPercentage}%`,
-            background: isCompleted ? 'var(--accent-emerald)' : 'var(--primary)',
-            transition: 'width var(--transition-normal)',
-          }} />
-        </div>
+        )}
+
+        <span className={`vlt-course-pct tabular-nums ${isCompleted ? 'is-completed' : ''}`}>
+          {course.progressPercentage}%
+        </span>
       </div>
 
-      {/* Footer Info & Action */}
-      <div style={{
-        paddingTop: 14,
-        borderTop: '1px solid var(--border-subtle)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'flex-end',
-        marginTop: 'auto',
-      }}>
-        <button
-          onClick={() => onSelect(course)}
-          className="vlt-btn vlt-btn-subtle vlt-btn-sm"
-          style={{ gap: 6 }}
-        >
-          <span>Detail Roadmap</span>
-          <ArrowRight size={14} />
-        </button>
-      </div>
-    </Card>
+      {/* Main Clickable Area */}
+      <button
+        type="button"
+        onClick={() => onSelect(course)}
+        className="vlt-course-card-body"
+      >
+        <div style={{ flex: 1, width: '100%' }}>
+          <h3 className="vlt-course-title">{course.title}</h3>
+          {course.description && <p className="vlt-course-desc">{course.description}</p>}
+        </div>
+
+        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div
+            style={{
+              height: 7,
+              width: '100%',
+              background: 'var(--bg-subtle)',
+              borderRadius: 'var(--radius-full)',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                height: '100%',
+                width: `${course.progressPercentage}%`,
+                background: isCompleted ? 'var(--accent-emerald)' : 'var(--primary)',
+                borderRadius: 'var(--radius-full)',
+                transition: 'width var(--transition-normal)',
+              }}
+            />
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              fontSize: '0.78rem',
+              color: 'var(--text-tertiary)',
+            }}
+          >
+            <span className="tabular-nums">
+              {course.completedLessons}/{course.totalLessons} lesson selesai
+            </span>
+            <span style={{ fontWeight: 600, color: isCompleted ? 'var(--accent-emerald-text)' : 'var(--primary)' }}>
+              {isCompleted ? 'Selesai' : 'Buka'}
+            </span>
+          </div>
+        </div>
+      </button>
+    </div>
   );
 };

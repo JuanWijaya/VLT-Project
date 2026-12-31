@@ -1,16 +1,12 @@
 import React, { useState } from 'react';
-import { 
-  Lock, 
-  Mail, 
-  Eye, 
-  EyeOff, 
-  AlertCircle, 
-  Layers, 
-  ShieldCheck, 
-  Sun, 
+import {
+  Eye,
+  EyeOff,
+  AlertCircle,
+  Layers,
+  Sun,
   Moon,
   Database,
-  ArrowRight
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -34,273 +30,186 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '24px 16px',
-      background: 'radial-gradient(ellipse at top, var(--bg-surface-elevated) 0%, var(--bg-base) 100%)',
-      position: 'relative',
-    }}>
-      {/* Theme Toggle Button di Pojok Atas */}
-      <div style={{
-        position: 'absolute',
-        top: 20,
-        right: 20,
+    <div
+      style={{
+        minHeight: '100vh',
         display: 'flex',
         alignItems: 'center',
-        gap: 8,
-      }}>
+        justifyContent: 'center',
+        padding: '24px 16px',
+        background: 'var(--bg-base)',
+        position: 'relative',
+      }}
+    >
+      <div style={{ position: 'absolute', top: 20, right: 20 }}>
         <button
+          type="button"
           onClick={toggleTheme}
           className="theme-toggle-btn"
           aria-label={`Ganti ke tema ${resolvedTheme === 'dark' ? 'terang' : 'gelap'}`}
-          title={`Tema: ${resolvedTheme === 'dark' ? 'Dark' : 'Light'}. Klik untuk beralih.`}
         >
-          {resolvedTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+          {resolvedTheme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
         </button>
       </div>
 
-      <div style={{
-        width: '100%',
-        maxWidth: 440,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 20,
-      }}>
-        {/* Brand Header */}
-        <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <div style={{
-            width: 52,
-            height: 52,
-            borderRadius: 'var(--radius-lg)',
-            background: 'linear-gradient(135deg, #4F46E5 0%, #06B6D4 100%)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#FFFFFF',
-            boxShadow: '0 8px 20px rgba(79, 70, 229, 0.35)',
-            marginBottom: 16,
-          }}>
-            <Layers size={28} />
-          </div>
-
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
-            Masuk ke VLT
-          </h1>
-          <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginTop: 4 }}>
-            Velgryn Learning Tracking
-          </p>
-          <p style={{ fontSize: '0.8125rem', color: 'var(--text-tertiary)', marginTop: 2 }}>
-            Plan • Execute • Track
-          </p>
-        </div>
-
-        {/* Configuration Notice jika .env.local belum diisi */}
-        {!isConfigured && (
-          <div style={{
-            background: 'var(--accent-amber-subtle)',
-            border: '1px solid rgba(245, 158, 11, 0.3)',
-            borderRadius: 'var(--radius-md)',
-            padding: '14px 16px',
-            fontSize: '0.8125rem',
-            color: 'var(--text-primary)',
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: 12,
-          }}>
-            <Database size={18} style={{ color: 'var(--accent-amber)', flexShrink: 0, marginTop: 2 }} />
-            <div>
-              <strong style={{ display: 'block', color: 'var(--accent-amber-text)', marginBottom: 2 }}>
-                Konfigurasi Supabase Belum Terhubung
-              </strong>
-              <span>
-                Tambahkan <code>VITE_SUPABASE_URL</code> dan <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> pada berkas <code>.env.local</code> proyek Anda untuk mengaktifkan autentikasi riil.
-              </span>
-            </div>
-          </div>
-        )}
-
-        {/* Login Card */}
-        <div style={{
+      <div
+        style={{
+          width: '100%',
+          maxWidth: 420,
           background: 'var(--bg-surface)',
           border: '1px solid var(--border-subtle)',
           borderRadius: 'var(--radius-xl)',
           padding: '32px 28px',
-          boxShadow: 'var(--shadow-lg)',
-          backdropFilter: 'blur(16px)',
-        }}>
-          {/* Error Message */}
-          {error && (
-            <div style={{
+          boxShadow: 'var(--shadow-md)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 24 }}>
+          <div
+            style={{
+              width: 42,
+              height: 42,
+              borderRadius: '12px',
+              background: 'var(--primary)',
+              color: '#FFFFFF',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+            aria-hidden="true"
+          >
+            <Layers size={21} />
+          </div>
+          <div>
+            <h1 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+              Masuk ke VLT
+            </h1>
+            <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: 2 }}>
+              Velgryn Learning Tracking
+            </p>
+          </div>
+        </div>
+
+        {!isConfigured && (
+          <div
+            style={{
+              background: 'var(--accent-amber-subtle)',
+              borderRadius: 'var(--radius-md)',
+              padding: '12px 14px',
+              fontSize: '0.8125rem',
+              color: 'var(--accent-amber-text)',
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 10,
+              marginBottom: 18,
+            }}
+          >
+            <Database size={16} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+            <span>
+              Tambahkan <code>VITE_SUPABASE_URL</code> dan <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> pada <code>.env.local</code>.
+            </span>
+          </div>
+        )}
+
+        {error && (
+          <div
+            role="alert"
+            style={{
               background: 'var(--accent-rose-subtle)',
-              border: '1px solid rgba(244, 63, 94, 0.3)',
               borderRadius: 'var(--radius-md)',
               padding: '12px 14px',
               fontSize: '0.8125rem',
               color: 'var(--accent-rose-text)',
-              marginBottom: 20,
+              marginBottom: 18,
               display: 'flex',
               alignItems: 'flex-start',
-              gap: 10,
-            }}>
-              <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 1, color: 'var(--accent-rose)' }} />
-              <div style={{ flex: 1 }}>{error}</div>
-            </div>
-          )}
+              gap: 8,
+            }}
+          >
+            <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )}
 
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-            {/* Email Field */}
-            <div>
-              <label 
-                htmlFor="vlt-email-input" 
-                style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}
-              >
-                Alamat Email
-              </label>
-              <div style={{ position: 'relative' }}>
-                <Mail 
-                  size={18} 
-                  style={{
-                    position: 'absolute',
-                    left: 12,
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    color: 'var(--text-tertiary)',
-                  }} 
-                />
-                <input
-                  id="vlt-email-input"
-                  type="email"
-                  required
-                  autoFocus
-                  autoComplete="username"
-                  placeholder="pengguna@contoh.com"
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    if (error) clearError();
-                  }}
-                  style={{
-                    width: '100%',
-                    padding: '11px 14px 11px 40px',
-                    borderRadius: 'var(--radius-md)',
-                    border: '1px solid var(--border-medium)',
-                    background: 'var(--bg-base)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.875rem',
-                    transition: 'border-color var(--transition-fast)',
-                    outline: 'none',
-                  }}
-                />
-              </div>
-            </div>
-
-            {/* Password Field */}
-            <div>
-              <label 
-                htmlFor="vlt-password-input" 
-                style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}
-              >
-                Kata Sandi
-              </label>
-              <div style={{ position: 'relative' }}>
-                <Lock 
-                  size={18} 
-                  style={{
-                    position: 'absolute',
-                    left: 12,
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    color: 'var(--text-tertiary)',
-                  }} 
-                />
-                <input
-                  id="vlt-password-input"
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  autoComplete="current-password"
-                  placeholder="••••••••••••"
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    if (error) clearError();
-                  }}
-                  style={{
-                    width: '100%',
-                    padding: '11px 40px 11px 40px',
-                    borderRadius: 'var(--radius-md)',
-                    border: '1px solid var(--border-medium)',
-                    background: 'var(--bg-base)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.875rem',
-                    transition: 'border-color var(--transition-fast)',
-                    outline: 'none',
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  style={{
-                    position: 'absolute',
-                    right: 12,
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    color: 'var(--text-tertiary)',
-                    padding: 4,
-                  }}
-                  aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
-                >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-            </div>
-
-            {/* Submit Button */}
-            <button
-              id="vlt-login-submit-button"
-              type="submit"
-              disabled={isSubmitting || !email || !password}
-              className="vlt-btn vlt-btn-primary"
-              style={{
-                width: '100%',
-                padding: '12px 18px',
-                fontSize: '0.9375rem',
-                borderRadius: 'var(--radius-md)',
-                marginTop: 6,
-                cursor: isSubmitting || !email || !password ? 'not-allowed' : 'pointer',
-                opacity: isSubmitting || !email || !password ? 0.7 : 1,
-              }}
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div>
+            <label
+              htmlFor="vlt-email-input"
+              style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}
             >
-              {isSubmitting ? (
-                <span>Memproses...</span>
-              ) : (
-                <>
-                  <span>Masuk ke Workspace</span>
-                  <ArrowRight size={16} />
-                </>
-              )}
-            </button>
-          </form>
+              Email
+            </label>
+            <input
+              id="vlt-email-input"
+              type="email"
+              required
+              autoFocus
+              autoComplete="username"
+              className="vlt-input"
+              placeholder="email@contoh.com"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (error) clearError();
+              }}
+            />
+          </div>
 
-          {/* Single-User / Personal Access Notice */}
-          <div style={{
-            marginTop: 24,
-            paddingTop: 18,
-            borderTop: '1px solid var(--border-subtle)',
-            textAlign: 'center',
-            fontSize: '0.75rem',
-            color: 'var(--text-tertiary)',
-            lineHeight: 1.5,
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontWeight: 600, color: 'var(--text-secondary)' }}>
-              <ShieldCheck size={14} style={{ color: 'var(--accent-emerald)' }} />
-              Akses Personal
+          <div>
+            <label
+              htmlFor="vlt-password-input"
+              style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}
+            >
+              Kata Sandi
+            </label>
+            <div style={{ position: 'relative' }}>
+              <input
+                id="vlt-password-input"
+                type={showPassword ? 'text' : 'password'}
+                required
+                autoComplete="current-password"
+                className="vlt-input"
+                style={{ paddingRight: 44 }}
+                placeholder="Masukkan kata sandi"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (error) clearError();
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                style={{
+                  position: 'absolute',
+                  right: 4,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  width: 36,
+                  height: 36,
+                  borderRadius: 'var(--radius-sm)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'var(--text-tertiary)',
+                }}
+                aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+              >
+                {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+              </button>
             </div>
           </div>
-        </div>
+
+          <button
+            id="vlt-login-submit-button"
+            type="submit"
+            disabled={isSubmitting || !email || !password}
+            className="vlt-btn vlt-btn-primary"
+            style={{ width: '100%', minHeight: 44, marginTop: 4 }}
+          >
+            {isSubmitting ? 'Memproses...' : 'Masuk'}
+          </button>
+        </form>
       </div>
     </div>
   );

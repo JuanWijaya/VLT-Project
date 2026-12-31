@@ -1,13 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { 
-  X, 
-  Upload, 
-  FileJson, 
-  AlertCircle, 
-  CheckCircle2, 
-  ArrowRight, 
+import {
+  X,
+  Upload,
+  FileJson,
+  AlertCircle,
+  CheckCircle2,
   ArrowLeft,
-  HelpCircle
+  AlertTriangle,
 } from 'lucide-react';
 import { validateRoadmapJSON } from '../../lib/roadmap/validator';
 import { calculateRoadmapDiff } from '../../lib/roadmap/merger';
@@ -53,7 +52,6 @@ export const RoadmapImportModal: React.FC<RoadmapImportModalProps> = ({
       setErrorMessage(null);
 
       try {
-        // 1. Validasi JSON secara ketat (PRD Bagian 14.4)
         const validation = validateRoadmapJSON(rawInput);
 
         if (!validation.isValid) {
@@ -65,7 +63,6 @@ export const RoadmapImportModal: React.FC<RoadmapImportModalProps> = ({
         const data = validation.data;
         setValidatedData(data);
 
-        // 2. Ambil data existing dari database untuk stable_id course ini
         const userCourses = await fetchUserCourses(userId);
         const existingCourse = userCourses.find((c) => c.stableId === data.course.id) || null;
 
@@ -75,7 +72,6 @@ export const RoadmapImportModal: React.FC<RoadmapImportModalProps> = ({
           existingLessons = details.lessons;
         }
 
-        // 3. Hitung Diff Preview
         const computedDiff = calculateRoadmapDiff(data, existingCourse, existingLessons);
         setDiff(computedDiff);
         setStep('PREVIEW_MERGE');
@@ -143,7 +139,7 @@ export const RoadmapImportModal: React.FC<RoadmapImportModalProps> = ({
     };
 
     reader.onerror = () => {
-      setErrorMessage('Terjadi kesalahan saat membaca berkas dari sistem lokal Anda.');
+      setErrorMessage('Gagal membaca berkas dari perangkat.');
       setStep('VALIDATION_ERROR');
       setIsProcessing(false);
     };
@@ -158,54 +154,38 @@ export const RoadmapImportModal: React.FC<RoadmapImportModalProps> = ({
     try {
       const res = await executeRoadmapImport(validatedData, userId);
       if (!res.success) {
-        throw new Error(res.error || 'Gagal menyimpan roadmap ke database.');
+        throw new Error(res.error || 'Gagal menyimpan roadmap.');
       }
       setStep('SUCCESS');
       setTimeout(() => {
         onSuccess(res.courseId);
         handleClose();
-      }, 1500);
+      }, 1300);
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Terjadi kegagalan saat proses penyimpanan.');
+      setErrorMessage(err instanceof Error ? err.message : 'Gagal menyimpan perubahan.');
       setStep('PREVIEW_MERGE');
     }
   };
 
   return (
     <div
+      className="vlt-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label="Impor Roadmap Course"
-      style={{
-      position: 'fixed',
-      inset: 0,
-      backgroundColor: 'rgba(0, 0, 0, 0.65)',
-      backdropFilter: 'blur(6px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 100,
-      padding: '16px',
-    }}>
-      <div style={{
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border-subtle)',
-        borderRadius: 'var(--radius-xl)',
-        maxWidth: 720,
-        width: '100%',
-        maxHeight: '90vh',
-        display: 'flex',
-        flexDirection: 'column',
-        boxShadow: 'var(--shadow-lg)',
-        overflow: 'hidden',
-      }}>
-        {/* Header Modal */}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && step !== 'SUBMITTING') handleClose();
+      }}
+    >
+      <div className="vlt-modal-panel" style={{ maxWidth: 680 }}>
+        {/* Header */}
         <div style={{
-          padding: '18px 24px',
+          padding: '18px 22px',
           borderBottom: '1px solid var(--border-subtle)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: 12,
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{
@@ -217,62 +197,45 @@ export const RoadmapImportModal: React.FC<RoadmapImportModalProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-            }}>
-              <FileJson size={20} />
+            }} aria-hidden="true">
+              <FileJson size={18} />
             </div>
-            <div>
-              <h3 style={{ fontSize: '1.0625rem', fontWeight: 700, margin: 0 }}>
-                Impor Roadmap Course (JSON v1.0)
-              </h3>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
-                Validasi Skema & Pratinjau Merge Transparan
-              </span>
-            </div>
+            <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>
+              Impor Roadmap JSON
+            </h3>
           </div>
 
           <button
+            type="button"
             onClick={handleClose}
             className="vlt-btn-icon"
-            style={{ borderRadius: '50%' }}
-            aria-label="Tutup Modal"
+            aria-label="Tutup modal impor"
           >
-            <X size={18} />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
-        {/* Content Body */}
-        <div style={{ padding: '24px', overflowY: 'auto', flex: 1 }}>
-          {/* STEP 0: PREPARING DIFF (ketika datang dari draf AI) */}
+        {/* Body */}
+        <div style={{ padding: 22, overflowY: 'auto', flex: 1 }}>
           {step === 'PREPARING_DIFF' && (
-            <div style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '56px 20px',
-              textAlign: 'center',
-              gap: 14,
-            }}>
-              <div className="status-dot-pulse" style={{ width: 14, height: 14 }} />
-              <h4 style={{ fontSize: '1.0625rem', fontWeight: 700 }}>
-                Memvalidasi Draf & Menghitung Pratinjau Merge...
-              </h4>
-              <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', maxWidth: 380 }}>
-                Memeriksa skema v1.0 dan membandingkan stable ID dengan data course tersimpan.
-              </p>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '52px 20px', gap: 12 }}>
+              <div className="vlt-loading-ring" aria-hidden="true" />
+              <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>Menyiapkan pratinjau merge...</span>
             </div>
           )}
 
-          {/* STEP 1: SELECT FILE */}
           {step === 'SELECT_FILE' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-              <div style={{
-                border: '2px dashed var(--border-medium)',
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <label style={{
+                border: '1.5px dashed var(--border-medium)',
                 borderRadius: 'var(--radius-lg)',
-                padding: '40px 24px',
+                padding: '36px 20px',
                 textAlign: 'center',
-                background: 'var(--bg-base)',
-                position: 'relative',
+                background: 'var(--bg-subtle)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 10,
                 cursor: 'pointer',
               }}>
                 <input
@@ -280,400 +243,236 @@ export const RoadmapImportModal: React.FC<RoadmapImportModalProps> = ({
                   accept=".json,application/json"
                   onChange={handleFileChange}
                   disabled={isProcessing}
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    opacity: 0,
-                    cursor: 'pointer',
-                    width: '100%',
-                    height: '100%',
-                  }}
+                  style={{ display: 'none' }}
                 />
                 <div style={{
-                  width: 52,
-                  height: 52,
-                  borderRadius: '50%',
+                  width: 48,
+                  height: 48,
+                  borderRadius: '14px',
                   background: 'var(--primary-subtle)',
                   color: 'var(--primary)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  margin: '0 auto 14px',
-                }}>
-                  <Upload size={26} />
+                }} aria-hidden="true">
+                  <Upload size={22} />
                 </div>
-                <h4 style={{ fontSize: '1.0625rem', fontWeight: 700, marginBottom: 6 }}>
-                  {isProcessing ? 'Memproses berkas...' : 'Pilih Berkas JSON Roadmap'}
-                </h4>
-                <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', maxWidth: 420, margin: '0 auto 16px' }}>
-                  Klik di sini atau seret file JSON course Anda. Sistem akan memvalidasi skema v1.0 dan menampilkan pratinjau sebelum disimpan.
-                </p>
-                <button type="button" className="vlt-btn vlt-btn-primary vlt-btn-sm" style={{ pointerEvents: 'none' }}>
-                  Jelajahi Berkas (.json)
-                </button>
-              </div>
+                <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {isProcessing ? 'Memproses file...' : 'Pilih file JSON roadmap (.json)'}
+                </div>
+                <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', maxWidth: 380 }}>
+                  File akan divalidasi dengan skema v1.0 dan ditampilkan pratinjaunya sebelum disimpan.
+                </span>
+              </label>
 
-              {/* Ketentuan Ringkas */}
               <div style={{
                 background: 'var(--bg-subtle)',
-                padding: '14px 18px',
+                padding: '12px 14px',
                 borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border-subtle)',
-                fontSize: '0.8125rem',
+                fontSize: '0.78rem',
                 color: 'var(--text-secondary)',
-                lineHeight: 1.5,
+                lineHeight: 1.6,
               }}>
-                <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <HelpCircle size={15} style={{ color: 'var(--primary)' }} />
-                  Ketentuan Format JSON (PRD 14.4)
-                </div>
-                <div>• Wajib menyertakan <code>"schemaVersion": "1.0"</code>.</div>
-                <div>• Objek <code>"course"</code> memuat <code>id</code> (stable ID) dan <code>title</code>.</div>
-                <div>• Array <code>"lessons"</code> memuat item dengan <code>id</code>, <code>title</code>, dan <code>order</code>.</div>
+                Format wajib: <code>schemaVersion: &quot;1.0&quot;</code>, objek <code>course</code> (<code>id</code>, <code>title</code>), dan array <code>lessons</code> (<code>id</code>, <code>title</code>, <code>order</code>).
               </div>
             </div>
           )}
 
-          {/* STEP 2: VALIDATION ERROR */}
           {step === 'VALIDATION_ERROR' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div style={{
                 background: 'var(--accent-rose-subtle)',
-                border: '1px solid rgba(244, 63, 94, 0.3)',
-                borderRadius: 'var(--radius-lg)',
-                padding: '18px 20px',
+                borderRadius: 'var(--radius-md)',
+                padding: '14px 16px',
                 display: 'flex',
                 alignItems: 'flex-start',
-                gap: 14,
+                gap: 12,
+                color: 'var(--accent-rose-text)',
               }}>
-                <AlertCircle size={22} style={{ color: 'var(--accent-rose)', flexShrink: 0, marginTop: 2 }} />
+                <AlertCircle size={20} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
                 <div>
-                  <h4 style={{ fontSize: '0.9375rem', fontWeight: 700, color: 'var(--accent-rose-text)', marginBottom: 4 }}>
-                    File Ditolak: Validasi Skema Gagal
-                  </h4>
-                  <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', margin: 0 }}>
-                    Sesuai prinsip PRD #1 (Mencegah kerusakan data), berkas invalid tidak diperkenankan mengubah data tersimpan apa pun.
-                  </p>
+                  <div style={{ fontWeight: 700, fontSize: '0.9rem', marginBottom: 2 }}>
+                    Validasi format JSON gagal
+                  </div>
+                  <div style={{ fontSize: '0.8125rem' }}>
+                    Perbaiki daftar kesalahan di bawah ini sebelum mengimpor ulang.
+                  </div>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                  Rincian Kesalahan ({validationErrors.length} masalah):
-                </span>
-                <div style={{
-                  maxHeight: 220,
-                  overflowY: 'auto',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--bg-base)',
-                  padding: '10px 14px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 8,
-                }}>
-                  {validationErrors.map((err, i) => (
-                    <div key={i} style={{ fontSize: '0.8125rem', color: 'var(--accent-rose-text)', display: 'flex', gap: 6 }}>
-                      <span>•</span>
-                      <span><strong>[{err.path}]</strong> {err.message}</span>
-                    </div>
-                  ))}
-                  {errorMessage && (
-                    <div style={{ fontSize: '0.8125rem', color: 'var(--accent-rose-text)' }}>
-                      • {errorMessage}
-                    </div>
-                  )}
-                </div>
+              <div style={{
+                maxHeight: 220,
+                overflowY: 'auto',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: 'var(--radius-md)',
+                padding: '10px 14px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+                fontSize: '0.8125rem',
+                color: 'var(--accent-rose-text)',
+              }}>
+                {validationErrors.map((err, i) => (
+                  <div key={i}>
+                    <strong>[{err.path}]</strong> {err.message}
+                  </div>
+                ))}
+                {errorMessage && <div>{errorMessage}</div>}
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
-                <button
-                  type="button"
-                  onClick={() => setStep('SELECT_FILE')}
-                  className="vlt-btn vlt-btn-secondary"
-                >
-                  Pilih Berkas Lain
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button type="button" onClick={() => setStep('SELECT_FILE')} className="vlt-btn vlt-btn-secondary">
+                  Pilih File Lain
                 </button>
               </div>
             </div>
           )}
 
-          {/* STEP 3: PREVIEW & MERGE DIFF */}
           {step === 'PREVIEW_MERGE' && diff && validatedData && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               {errorMessage && (
-                <div style={{
-                  background: 'var(--accent-rose-subtle)',
-                  padding: '10px 14px',
-                  borderRadius: 'var(--radius-md)',
-                  fontSize: '0.8125rem',
-                  color: 'var(--accent-rose-text)',
-                }}>
+                <div style={{ background: 'var(--accent-rose-subtle)', padding: '10px 14px', borderRadius: 'var(--radius-md)', fontSize: '0.8125rem', color: 'var(--accent-rose-text)' }}>
                   {errorMessage}
                 </div>
               )}
 
-              {/* Summary Banner */}
               <div style={{
-                background: diff.isNewCourse ? 'var(--primary-subtle)' : 'var(--accent-cyan-subtle)',
-                border: '1px solid var(--border-subtle)',
+                background: 'var(--bg-subtle)',
                 borderRadius: 'var(--radius-md)',
-                padding: '14px 18px',
+                padding: '14px 16px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 8,
               }}>
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                     <Badge variant={diff.isNewCourse ? 'primary' : 'emerald'}>
-                      {diff.isNewCourse ? 'Course Baru' : 'Pembaruan Course (Reimport)'}
+                      {diff.isNewCourse ? 'Course Baru' : 'Pembaruan Course'}
                     </Badge>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
-                      Stable ID: <code>{diff.course.stableId}</code>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)' }}>
+                      {diff.course.stableId}
                     </span>
                   </div>
-                  <h4 style={{ fontSize: '1.0625rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                    {diff.course.title}
-                  </h4>
+                  <h4 style={{ fontSize: '1rem', fontWeight: 700 }}>{diff.course.title}</h4>
                 </div>
-
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
                   {fileName} ({(fileSize / 1024).toFixed(1)} KB)
                 </span>
               </div>
 
-              {/* Statistics Counters */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10 }}>
-                <div style={{ padding: '10px', background: 'var(--bg-subtle)', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--accent-emerald)' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 10 }}>
+                <div style={{ padding: '10px 12px', background: 'var(--bg-subtle)', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
+                  <div className="tabular-nums" style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--accent-emerald)' }}>
                     +{diff.summary.totalNew}
                   </div>
-                  <div style={{ fontSize: '0.6875rem', color: 'var(--text-secondary)' }}>Lesson Baru</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Baru</div>
                 </div>
-
-                <div style={{ padding: '10px', background: 'var(--bg-subtle)', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--primary)' }}>
-                    Δ {diff.summary.totalUpdated}
+                <div style={{ padding: '10px 12px', background: 'var(--bg-subtle)', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
+                  <div className="tabular-nums" style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--primary)' }}>
+                    {diff.summary.totalUpdated}
                   </div>
-                  <div style={{ fontSize: '0.6875rem', color: 'var(--text-secondary)' }}>Diperbarui</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Diperbarui</div>
                 </div>
-
-                <div style={{ padding: '10px', background: 'var(--bg-subtle)', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-tertiary)' }}>
-                    = {diff.summary.totalUnchanged}
+                <div style={{ padding: '10px 12px', background: 'var(--bg-subtle)', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
+                  <div className="tabular-nums" style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-secondary)' }}>
+                    {diff.summary.totalUnchanged}
                   </div>
-                  <div style={{ fontSize: '0.6875rem', color: 'var(--text-secondary)' }}>Tidak Berubah</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Tetap</div>
                 </div>
-
                 {diff.summary.totalMissingFromSource > 0 && (
-                  <div style={{ padding: '10px', background: 'var(--accent-amber-subtle)', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
-                    <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--accent-amber)' }}>
-                      ⚠️ {diff.summary.totalMissingFromSource}
+                  <div style={{ padding: '10px 12px', background: 'var(--accent-amber-subtle)', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
+                    <div className="tabular-nums" style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--accent-amber-text)' }}>
+                      {diff.summary.totalMissingFromSource}
                     </div>
-                    <div style={{ fontSize: '0.6875rem', color: 'var(--accent-amber-text)' }}>Hilang dr Sumber</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--accent-amber-text)' }}>Hilang di file</div>
                   </div>
                 )}
               </div>
 
-              {/* Safeguard Notice */}
               <div style={{
-                fontSize: '0.75rem',
-                color: 'var(--accent-emerald-text)',
-                background: 'var(--accent-emerald-subtle)',
-                padding: '8px 12px',
-                borderRadius: 'var(--radius-sm)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
+                maxHeight: 240,
+                overflowY: 'auto',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: 'var(--radius-md)',
               }}>
-                <CheckCircle2 size={14} style={{ color: 'var(--accent-emerald)' }} />
-                <span>
-                  <strong>Jaminan Integritas Status:</strong> Status belajar lesson eksisting (Selesai/Sedang dipelajari) dipertahankan 100% dan tidak akan ter-reset.
-                </span>
+                {diff.lessons.newItems.map((item) => (
+                  <div key={item.stableId} style={{ padding: '9px 12px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                    <span style={{ fontSize: '0.84rem', fontWeight: 500 }}>{item.order}. {item.title}</span>
+                    <Badge variant="emerald">Baru</Badge>
+                  </div>
+                ))}
+                {diff.lessons.updatedItems.map((item) => (
+                  <div key={item.stableId} style={{ padding: '9px 12px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                    <div>
+                      <span style={{ fontSize: '0.84rem', fontWeight: 500 }}>{item.order}. {item.title}</span>
+                      {item.oldTitle && item.oldTitle !== item.title && (
+                        <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
+                          Sebelumnya: {item.oldTitle}
+                        </span>
+                      )}
+                    </div>
+                    <Badge variant="primary">Diperbarui</Badge>
+                  </div>
+                ))}
+                {diff.lessons.unchangedItems.map((item) => (
+                  <div key={item.stableId} style={{ padding: '9px 12px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, color: 'var(--text-secondary)' }}>
+                    <span style={{ fontSize: '0.84rem' }}>{item.order}. {item.title}</span>
+                    <Badge variant="subtle">Tetap</Badge>
+                  </div>
+                ))}
+                {diff.lessons.missingFromSourceItems.map((item) => (
+                  <div key={item.stableId} style={{ padding: '9px 12px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, background: 'var(--accent-amber-subtle)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <AlertTriangle size={14} style={{ color: 'var(--accent-amber-text)', flexShrink: 0 }} aria-hidden="true" />
+                      <div>
+                        <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--accent-amber-text)' }}>
+                          {item.order}. {item.title}
+                        </span>
+                        <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--accent-amber-text)' }}>
+                          Tetap disimpan di database meski tidak ada di file baru
+                        </span>
+                      </div>
+                    </div>
+                    <Badge variant="amber">Tinjau</Badge>
+                  </div>
+                ))}
               </div>
 
-              {/* Items List Preview */}
-              <div>
-                <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)', display: 'block', marginBottom: 8 }}>
-                  Daftar Lesson ({validatedData.lessons.length} item di file sumber):
-                </span>
-                <div style={{
-                  maxHeight: 240,
-                  overflowY: 'auto',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 'var(--radius-md)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                }}>
-                  {/* New Items */}
-                  {diff.lessons.newItems.map((item) => (
-                    <div key={item.stableId} style={{
-                      padding: '8px 12px',
-                      borderBottom: '1px solid var(--border-subtle)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      background: 'rgba(16, 185, 129, 0.05)',
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ color: 'var(--accent-emerald)', fontWeight: 700 }}>+</span>
-                        <span style={{ fontSize: '0.8125rem', fontWeight: 500 }}>{item.order}. {item.title}</span>
-                      </div>
-                      <Badge variant="emerald">Baru</Badge>
-                    </div>
-                  ))}
-
-                  {/* Updated Items */}
-                  {diff.lessons.updatedItems.map((item) => (
-                    <div key={item.stableId} style={{
-                      padding: '8px 12px',
-                      borderBottom: '1px solid var(--border-subtle)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      background: 'rgba(79, 70, 229, 0.05)',
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ color: 'var(--primary)', fontWeight: 700 }}>Δ</span>
-                        <div>
-                          <span style={{ fontSize: '0.8125rem', fontWeight: 500 }}>{item.order}. {item.title}</span>
-                          {item.oldTitle && item.oldTitle !== item.title && (
-                            <span style={{ fontSize: '0.6875rem', color: 'var(--text-tertiary)', display: 'block' }}>
-                              Sebelumnya: {item.oldTitle}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <Badge variant="primary">Diperbarui</Badge>
-                    </div>
-                  ))}
-
-                  {/* Unchanged Items */}
-                  {diff.lessons.unchangedItems.map((item) => (
-                    <div key={item.stableId} style={{
-                      padding: '8px 12px',
-                      borderBottom: '1px solid var(--border-subtle)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      color: 'var(--text-secondary)',
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ color: 'var(--text-tertiary)' }}>=</span>
-                        <span style={{ fontSize: '0.8125rem' }}>{item.order}. {item.title}</span>
-                      </div>
-                      <Badge variant="subtle">Sama</Badge>
-                    </div>
-                  ))}
-
-                  {/* Missing from Source Items (PRD 14.4) */}
-                  {diff.lessons.missingFromSourceItems.map((item) => (
-                    <div key={item.stableId} style={{
-                      padding: '8px 12px',
-                      borderBottom: '1px solid var(--border-subtle)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      background: 'var(--accent-amber-subtle)',
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ color: 'var(--accent-amber)' }}>⚠️</span>
-                        <div>
-                          <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--accent-amber-text)' }}>
-                            {item.order}. {item.title}
-                          </span>
-                          <span style={{ fontSize: '0.6875rem', color: 'var(--accent-amber-text)', display: 'block' }}>
-                            Tidak ada di file baru — Tetap dipertahankan di database
-                          </span>
-                        </div>
-                      </div>
-                      <Badge variant="amber">Perlu Ditinjau</Badge>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 12, marginTop: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 10 }}>
                 {onBackToSource && initialRoadmapData ? (
-                  <button
-                    type="button"
-                    onClick={onBackToSource}
-                    className="vlt-btn vlt-btn-secondary"
-                  >
-                    <ArrowLeft size={16} aria-hidden="true" />
+                  <button type="button" onClick={onBackToSource} className="vlt-btn vlt-btn-secondary">
+                    <ArrowLeft size={15} aria-hidden="true" />
                     <span>Kembali ke Revisi AI</span>
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => setStep('SELECT_FILE')}
-                    className="vlt-btn vlt-btn-secondary"
-                  >
-                    Batal / Ganti Berkas
+                  <button type="button" onClick={() => setStep('SELECT_FILE')} className="vlt-btn vlt-btn-secondary">
+                    Ganti File
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={handleConfirmMerge}
-                  className="vlt-btn vlt-btn-primary"
-                >
-                  <span>Konfirmasi & Terapkan Perubahan</span>
-                  <ArrowRight size={16} aria-hidden="true" />
+                <button type="button" onClick={handleConfirmMerge} className="vlt-btn vlt-btn-primary">
+                  Terapkan Perubahan
                 </button>
               </div>
             </div>
           )}
 
-          {/* STEP 4: SUBMITTING */}
           {step === 'SUBMITTING' && (
-            <div style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '60px 20px',
-              textAlign: 'center',
-              gap: 16,
-            }}>
-              <div className="status-dot-pulse" style={{ width: 16, height: 16 }} />
-              <h4 style={{ fontSize: '1.125rem', fontWeight: 700 }}>
-                Menyimpan Roadmap ke Supabase...
-              </h4>
-              <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', maxWidth: 360 }}>
-                Mengeksekusi transaksi penyimpanan atomik dan menjaga konsistensi status belajar.
-              </p>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '52px 20px', gap: 12 }}>
+              <div className="vlt-loading-ring" aria-hidden="true" />
+              <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>Menyimpan roadmap...</span>
             </div>
           )}
 
-          {/* STEP 5: SUCCESS */}
           {step === 'SUCCESS' && (
-            <div style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '60px 20px',
-              textAlign: 'center',
-              gap: 14,
-            }}>
-              <div style={{
-                width: 56,
-                height: 56,
-                borderRadius: '50%',
-                background: 'var(--accent-emerald-subtle)',
-                color: 'var(--accent-emerald)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-                <CheckCircle2 size={32} />
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '48px 20px', gap: 12, textAlign: 'center' }}>
+              <div style={{ width: 52, height: 52, borderRadius: '50%', background: 'var(--accent-emerald-subtle)', color: 'var(--accent-emerald)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-hidden="true">
+                <CheckCircle2 size={28} />
               </div>
-              <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                Roadmap Berhasil Diterapkan!
-              </h4>
-              <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-                Data course dan lessons telah tersimpan secara atomik.
+              <h4 style={{ fontSize: '1.1rem', fontWeight: 800 }}>Roadmap berhasil diterapkan</h4>
+              <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                Status belajar lesson sebelumnya tetap terjaga.
               </p>
             </div>
           )}

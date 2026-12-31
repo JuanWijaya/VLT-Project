@@ -191,12 +191,12 @@ export const FocusProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       await apiCompleteSession(currentUser.id, session.id, session.targetDurationSeconds);
 
       playTimerCompletionChime();
-      document.title = '✓ Selesai! VLT — Focus Room';
+      document.title = 'Selesai - VLT Focus';
 
       // Kirim Notifikasi Desktop agar pengguna langsung tahu saat berada di tab/aplikasi lain
       if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
         try {
-          const notifTitle = session.mode === 'work' ? 'Sesi Fokus Selesai! 🎉' : 'Waktu Istirahat Selesai! 🔔';
+          const notifTitle = session.mode === 'work' ? 'Sesi Fokus Selesai' : 'Waktu Istirahat Selesai';
           const notifBody = session.mode === 'work'
             ? (session.title 
                 ? `Target fokus untuk "${session.title}" telah tercapai. Saatnya istirahat sejenak!`
@@ -249,7 +249,7 @@ export const FocusProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     // Update judul tab browser secara real-time
     const remaining = Math.max(0, session.targetDurationSeconds - cappedTotal);
-    document.title = `(${formatTimeDisplay(remaining)}) VLT — Focus`;
+    document.title = `(${formatTimeDisplay(remaining)}) VLT Focus`;
 
     // 1. Cek apakah sesi fokus sudah mencapai target waktu
     if (currentTotal >= session.targetDurationSeconds) {
@@ -347,10 +347,10 @@ export const FocusProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         workerRef.current.postMessage('stop');
       }
       if (!activeSession) {
-        document.title = 'VLT — Velgryn Learning Tracking';
+        document.title = 'VLT - Velgryn Learning Tracking';
       } else if (activeSession.status === 'paused') {
         const remaining = Math.max(0, activeSession.targetDurationSeconds - liveActualSeconds);
-        document.title = `[Dijeda ${formatTimeDisplay(remaining)}] VLT — Focus`;
+        document.title = `[Dijeda ${formatTimeDisplay(remaining)}] VLT Focus`;
       }
     }
   }, [activeSession, liveActualSeconds]);
@@ -612,7 +612,7 @@ export const FocusProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     liveActualSecondsRef.current = 0;
     setLiveActualSeconds(0);
     saveLocalTrackingState(null);
-    document.title = 'VLT — Velgryn Learning Tracking';
+    document.title = 'VLT - Velgryn Learning Tracking';
     await refreshRecentSessions();
   };
 
@@ -632,7 +632,7 @@ export const FocusProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     liveActualSecondsRef.current = 0;
     setLiveActualSeconds(0);
     saveLocalTrackingState(null);
-    document.title = 'VLT — Velgryn Learning Tracking';
+    document.title = 'VLT - Velgryn Learning Tracking';
     await refreshRecentSessions();
   };
 

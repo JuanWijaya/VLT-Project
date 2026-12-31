@@ -1,20 +1,14 @@
-import React, { useState } from 'react';
-import { 
-  X, 
-  Upload, 
-  AlertCircle, 
-  CheckCircle2, 
-  FileText, 
-  BookOpen, 
-  Calendar, 
-  Clock, 
-  Target,
-  ShieldCheck,
-  RefreshCw
+import React, { useState, useEffect } from 'react';
+import {
+  X,
+  Upload,
+  AlertCircle,
+  CheckCircle2,
+  FileText,
+  RefreshCw,
 } from 'lucide-react';
 import { validateBackupFile, generateRestorePreview, restoreUserBackup } from '../../lib/backup/service';
 import type { VLTBackupFileV1, BackupRestorePreview } from '../../types/backup';
-import { Badge } from '../common/Badge';
 
 interface RestoreModalProps {
   isOpen: boolean;
@@ -36,6 +30,15 @@ export const RestoreModal: React.FC<RestoreModalProps> = ({
   const [isRestoring, setIsRestoring] = useState<boolean>(false);
   const [restoreSuccess, setRestoreSuccess] = useState<boolean>(false);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isRestoring) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, isRestoring, onClose]);
+
   if (!isOpen) return null;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -51,7 +54,6 @@ export const RestoreModal: React.FC<RestoreModalProps> = ({
     const reader = new FileReader();
     reader.onload = (event) => {
       const text = event.target?.result as string;
-
       const result = validateBackupFile(text);
       if (!result.isValid) {
         setValidationErrors(result.errors);
@@ -75,12 +77,12 @@ export const RestoreModal: React.FC<RestoreModalProps> = ({
         setTimeout(() => {
           onRestored();
           onClose();
-        }, 1800);
+        }, 1400);
       } else {
         setValidationErrors([res.message]);
       }
-    } catch (err: any) {
-      setValidationErrors([err.message || 'Gagal memulihkan data backup']);
+    } catch (err: unknown) {
+      setValidationErrors([err instanceof Error ? err.message : 'Gagal memulihkan data backup.']);
     } finally {
       setIsRestoring(false);
     }
@@ -95,262 +97,132 @@ export const RestoreModal: React.FC<RestoreModalProps> = ({
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      backgroundColor: 'rgba(0, 0, 0, 0.65)',
-      backdropFilter: 'blur(6px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 100,
-      padding: '16px',
-    }}>
-      <div style={{
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border-subtle)',
-        borderRadius: 'var(--radius-xl)',
-        maxWidth: 580,
-        width: '100%',
-        maxHeight: '90vh',
-        display: 'flex',
-        flexDirection: 'column',
-        boxShadow: 'var(--shadow-xl)',
-        overflow: 'hidden',
-      }}>
-        {/* Header */}
-        <div style={{
-          padding: '18px 24px',
-          borderBottom: '1px solid var(--border-subtle)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{
-              width: 36,
-              height: 36,
-              borderRadius: 'var(--radius-md)',
-              background: 'var(--primary-subtle)',
-              color: 'var(--primary)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-              <Upload size={20} />
-            </div>
-            <div>
-              <h3 style={{ fontSize: '1.0625rem', fontWeight: 700, margin: 0 }}>
-                Pemulihan Data Backup VLT
-              </h3>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
-                Validasi Skema v1.0 & Pratinjau Penggabungan (Safe Merge)
-              </span>
-            </div>
-          </div>
-
-          <button onClick={onClose} className="vlt-btn-icon" style={{ borderRadius: '50%' }}>
-            <X size={18} />
+    <div
+      className="vlt-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Pulihkan data backup"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isRestoring) onClose();
+      }}
+    >
+      <div className="vlt-modal-panel">
+        <div
+          style={{
+            padding: '16px 22px',
+            borderBottom: '1px solid var(--border-subtle)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>Pulihkan Data Backup</h3>
+          <button type="button" onClick={onClose} className="vlt-btn-icon" aria-label="Tutup modal">
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
-        {/* Content */}
-        <div style={{ padding: '24px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div style={{ padding: 22, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
           {restoreSuccess ? (
-            <div style={{
-              padding: '32px 16px',
-              textAlign: 'center',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 12,
-            }}>
-              <div style={{
-                width: 48,
-                height: 48,
-                borderRadius: '50%',
-                background: 'rgba(16, 185, 129, 0.15)',
-                color: 'var(--accent-emerald)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-                <CheckCircle2 size={28} />
+            <div style={{ padding: '32px 16px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+              <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'var(--accent-emerald-subtle)', color: 'var(--accent-emerald)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-hidden="true">
+                <CheckCircle2 size={26} />
               </div>
-              <h4 style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0 }}>
-                Pemulihan Selesai!
-              </h4>
-              <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', margin: 0, maxWidth: 400 }}>
-                Seluruh data course, roadmap, jadwal, target deadline, dan riwayat sesi fokus berhasil disinkronkan ke akun Anda.
+              <h4 style={{ fontSize: '1.05rem', fontWeight: 700 }}>Pemulihan Selesai</h4>
+              <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                Data backup berhasil digabungkan ke akunmu.
               </p>
             </div>
           ) : (
             <>
-              {/* File Uploader */}
               {!preview ? (
-                <div>
-                  <label
+                <label
+                  style={{
+                    border: '1.5px dashed var(--border-medium)',
+                    borderRadius: 'var(--radius-lg)',
+                    padding: '32px 20px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: 10,
+                    cursor: 'pointer',
+                    background: 'var(--bg-subtle)',
+                    textAlign: 'center',
+                  }}
+                >
+                  <Upload size={26} style={{ color: 'var(--primary)' }} aria-hidden="true" />
+                  <span style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    Pilih file backup VLT (.json)
+                  </span>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                    Data yang sudah ada tidak akan dihapus saat penggabungan.
+                  </span>
+                  <input type="file" accept=".json" onChange={handleFileChange} style={{ display: 'none' }} />
+                </label>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div
                     style={{
-                      border: '2px dashed var(--border-medium)',
-                      borderRadius: 'var(--radius-lg)',
-                      padding: '36px 20px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 12,
-                      cursor: 'pointer',
+                      padding: '12px 14px',
+                      borderRadius: 'var(--radius-md)',
                       background: 'var(--bg-subtle)',
-                      transition: 'border-color var(--transition-fast)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
                     }}
                   >
-                    <Upload size={32} style={{ color: 'var(--primary)' }} />
-                    <div style={{ textAlign: 'center' }}>
-                      <span style={{ fontSize: '0.9375rem', fontWeight: 600, color: 'var(--text-primary)', display: 'block' }}>
-                        Pilih file backup VLT (.json)
-                      </span>
-                      <span style={{ fontSize: '0.8125rem', color: 'var(--text-tertiary)', marginTop: 4, display: 'block' }}>
-                        Hanya mendukung format backup terstandar schemaVersion "1.0"
-                      </span>
-                    </div>
-                    <input
-                      type="file"
-                      accept=".json"
-                      onChange={handleFileChange}
-                      style={{ display: 'none' }}
-                    />
-                  </label>
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                  {/* Selected File Details */}
-                  <div style={{
-                    padding: '12px 16px',
-                    borderRadius: 'var(--radius-md)',
-                    background: 'var(--bg-subtle)',
-                    border: '1px solid var(--border-subtle)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <FileText size={18} style={{ color: 'var(--primary)' }} />
-                      <div>
-                        <span style={{ fontSize: '0.875rem', fontWeight: 600, display: 'block' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                      <FileText size={18} style={{ color: 'var(--primary)', flexShrink: 0 }} aria-hidden="true" />
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: '0.875rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {fileName}
-                        </span>
-                        <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
-                          Diekspor: {new Date(preview.exportedAt).toLocaleString('id-ID')}
-                        </span>
+                        </div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
+                          Diekspor {new Date(preview.exportedAt).toLocaleDateString('id-ID')}
+                        </div>
                       </div>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <Badge variant="emerald" icon={<ShieldCheck size={12} />}>
-                        Valid v1.0
-                      </Badge>
-                      <button
-                        type="button"
-                        onClick={handleReset}
-                        className="vlt-btn vlt-btn-subtle vlt-btn-sm"
-                        style={{ fontSize: '0.75rem', padding: '4px 8px' }}
-                      >
-                        Ganti File
-                      </button>
-                    </div>
+                    <button type="button" onClick={handleReset} className="vlt-btn vlt-btn-secondary vlt-btn-sm">
+                      Ganti
+                    </button>
                   </div>
 
-                  {/* Summary Metric Grid */}
-                  <div>
-                    <h4 style={{ fontSize: '0.875rem', fontWeight: 700, marginBottom: 10 }}>
-                      Pratinjau Data yang Akan Dipulihkan:
-                    </h4>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10 }}>
-                      <div style={{ padding: '12px', borderRadius: 'var(--radius-md)', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--primary)', marginBottom: 4 }}>
-                          <BookOpen size={15} />
-                          <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>Courses</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(95px, 1fr))', gap: 10 }}>
+                    {[
+                      { label: 'Course', value: preview.coursesCount },
+                      { label: 'Lesson', value: preview.lessonsCount },
+                      { label: 'Jadwal', value: preview.schedulesCount },
+                      { label: 'Deadline', value: preview.deadlinesCount },
+                      { label: 'Sesi Fokus', value: preview.studySessionsCount },
+                    ].map((item) => (
+                      <div key={item.label} style={{ padding: '10px 12px', borderRadius: 'var(--radius-md)', background: 'var(--bg-subtle)', textAlign: 'center' }}>
+                        <div className="tabular-nums" style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                          {item.value}
                         </div>
-                        <div style={{ fontSize: '1.25rem', fontWeight: 800 }}>
-                          {preview.coursesCount}
-                        </div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{item.label}</div>
                       </div>
-
-                      <div style={{ padding: '12px', borderRadius: 'var(--radius-md)', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--accent-emerald)', marginBottom: 4 }}>
-                          <CheckCircle2 size={15} />
-                          <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>Lessons</span>
-                        </div>
-                        <div style={{ fontSize: '1.25rem', fontWeight: 800 }}>
-                          {preview.lessonsCount}
-                        </div>
-                      </div>
-
-                      <div style={{ padding: '12px', borderRadius: 'var(--radius-md)', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--accent-cyan)', marginBottom: 4 }}>
-                          <Calendar size={15} />
-                          <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>Jadwal</span>
-                        </div>
-                        <div style={{ fontSize: '1.25rem', fontWeight: 800 }}>
-                          {preview.schedulesCount}
-                        </div>
-                      </div>
-
-                      <div style={{ padding: '12px', borderRadius: 'var(--radius-md)', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--accent-rose)', marginBottom: 4 }}>
-                          <Target size={15} />
-                          <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>Deadlines</span>
-                        </div>
-                        <div style={{ fontSize: '1.25rem', fontWeight: 800 }}>
-                          {preview.deadlinesCount}
-                        </div>
-                      </div>
-
-                      <div style={{ padding: '12px', borderRadius: 'var(--radius-md)', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--accent-amber)', marginBottom: 4 }}>
-                          <Clock size={15} />
-                          <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>Sesi Fokus</span>
-                        </div>
-                        <div style={{ fontSize: '1.25rem', fontWeight: 800 }}>
-                          {preview.studySessionsCount}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Non-destructive Merge Guarantee Notice */}
-                  <div style={{
-                    padding: '12px 14px',
-                    borderRadius: 'var(--radius-md)',
-                    background: 'var(--bg-subtle)',
-                    border: '1px solid var(--border-subtle)',
-                    fontSize: '0.8125rem',
-                    color: 'var(--text-secondary)',
-                    lineHeight: 1.5,
-                  }}>
-                    🛡️ <strong>Jaminan Keamanan Data:</strong> Pemulihan ini menggunakan strategi <em>Safe Upsert</em>. 
-                    Data lama yang tidak berkaitan tidak akan dihapus. Riwayat fokus dan progres belajar yang sudah ada tetap terjaga utuh.
+                    ))}
                   </div>
                 </div>
               )}
 
-              {/* Error List Banner */}
               {validationErrors.length > 0 && (
-                <div style={{
-                  padding: '12px 16px',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--accent-rose-subtle)',
-                  border: '1px solid rgba(244, 63, 94, 0.3)',
-                  color: 'var(--accent-rose-text)',
-                  fontSize: '0.8125rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 6,
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
-                    <AlertCircle size={16} />
-                    <span>File backup tidak memenuhi kriteria:</span>
+                <div
+                  role="alert"
+                  style={{
+                    padding: '12px 14px',
+                    borderRadius: 'var(--radius-md)',
+                    background: 'var(--accent-rose-subtle)',
+                    color: 'var(--accent-rose-text)',
+                    fontSize: '0.8125rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, marginBottom: 4 }}>
+                    <AlertCircle size={15} aria-hidden="true" />
+                    <span>File backup tidak valid</span>
                   </div>
-                  <ul style={{ margin: 0, paddingLeft: 20 }}>
+                  <ul style={{ margin: 0, paddingLeft: 18 }}>
                     {validationErrors.map((err, idx) => (
                       <li key={idx}>{err}</li>
                     ))}
@@ -361,22 +233,17 @@ export const RestoreModal: React.FC<RestoreModalProps> = ({
           )}
         </div>
 
-        {/* Footer */}
         {!restoreSuccess && (
-          <div style={{
-            padding: '16px 24px',
-            borderTop: '1px solid var(--border-subtle)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            gap: 10,
-          }}>
-            <button
-              type="button"
-              onClick={onClose}
-              className="vlt-btn vlt-btn-secondary"
-              disabled={isRestoring}
-            >
+          <div
+            style={{
+              padding: '14px 22px',
+              borderTop: '1px solid var(--border-subtle)',
+              display: 'flex',
+              justifyContent: 'flex-end',
+              gap: 10,
+            }}
+          >
+            <button type="button" onClick={onClose} className="vlt-btn vlt-btn-secondary" disabled={isRestoring}>
               Batal
             </button>
             <button
@@ -387,11 +254,11 @@ export const RestoreModal: React.FC<RestoreModalProps> = ({
             >
               {isRestoring ? (
                 <>
-                  <RefreshCw size={14} className="vlt-spin" />
+                  <RefreshCw size={14} className="vlt-spin" aria-hidden="true" />
                   <span>Memulihkan...</span>
                 </>
               ) : (
-                <span>Konfirmasi & Pulihkan Data</span>
+                <span>Pulihkan Data</span>
               )}
             </button>
           </div>

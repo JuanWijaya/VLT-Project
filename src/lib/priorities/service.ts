@@ -278,3 +278,65 @@ export function clearStoredManualOrder(userId: string): void {
   }
 }
 
+// ==============================================================================
+// COURSE-LEVEL PRIORITY ORDER (SHARED BETWEEN MY LEARNING & DASHBOARD)
+// ==============================================================================
+
+const LOCAL_COURSE_ORDER_KEY = (userId: string) => `vlt-manual-course-priorities-${userId}`;
+
+export function getStoredCourseOrder(userId: string): string[] | null {
+  try {
+    const raw = localStorage.getItem(LOCAL_COURSE_ORDER_KEY(userId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveStoredCourseOrder(userId: string, courseIds: string[]): void {
+  try {
+    localStorage.setItem(LOCAL_COURSE_ORDER_KEY(userId), JSON.stringify(courseIds));
+  } catch (err) {
+    console.warn('[VLT Priorities] Gagal menyimpan urutan course:', err);
+  }
+}
+
+export function clearStoredCourseOrder(userId: string): void {
+  try {
+    localStorage.removeItem(LOCAL_COURSE_ORDER_KEY(userId));
+  } catch (err) {
+    console.warn('[VLT Priorities] Gagal mereset urutan course:', err);
+  }
+}
+
+export function sortCoursesWithManualOrder<T extends { id: string }>(
+  courses: T[],
+  manualOrderIds: string[] | null
+): T[] {
+  if (!manualOrderIds || manualOrderIds.length === 0) return courses;
+
+  const map = new Map<string, T>();
+  courses.forEach((c) => map.set(c.id, c));
+
+  const ordered: T[] = [];
+  const seen = new Set<string>();
+
+  for (const id of manualOrderIds) {
+    const found = map.get(id);
+    if (found) {
+      ordered.push(found);
+      seen.add(id);
+    }
+  }
+
+  for (const c of courses) {
+    if (!seen.has(c.id)) {
+      ordered.push(c);
+    }
+  }
+
+  return ordered;
+}
+

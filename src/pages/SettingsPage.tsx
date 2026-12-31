@@ -1,18 +1,15 @@
 import React, { useState } from 'react';
-import { 
-  Sun, 
-  Moon, 
-  Monitor, 
-  Clock, 
-  Download, 
+import {
+  Sun,
+  Moon,
+  Monitor,
+  Download,
   Upload,
-  ShieldCheck, 
-  Check, 
+  Check,
   RefreshCw,
-  CheckCircle2
+  LogOut,
 } from 'lucide-react';
 import { Card } from '../components/common/Card';
-import { Badge } from '../components/common/Badge';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { generateUserBackup, triggerBackupDownload } from '../lib/backup/service';
@@ -20,10 +17,9 @@ import { RestoreModal } from '../components/backup/RestoreModal';
 import type { ThemeMode } from '../types';
 
 export const SettingsPage: React.FC = () => {
-  const { theme, resolvedTheme, setTheme } = useTheme();
-  const { user } = useAuth();
+  const { theme, setTheme } = useTheme();
+  const { user, signOut } = useAuth();
 
-  // Pomodoro local preference state
   const [workMinutes, setWorkMinutes] = useState<number>(() => {
     try {
       const stored = localStorage.getItem('vlt-work-duration');
@@ -44,14 +40,14 @@ export const SettingsPage: React.FC = () => {
 
   const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
   const [isExporting, setIsExporting] = useState<boolean>(false);
-  const [exportSuccess, setExportSuccess] = useState<boolean>(false);
+  const [backupNotice, setBackupNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isRestoreModalOpen, setIsRestoreModalOpen] = useState<boolean>(false);
 
   const handleSaveTimerPreferences = (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      localStorage.setItem('vlt-work-duration', workMinutes.toString());
-      localStorage.setItem('vlt-break-duration', breakMinutes.toString());
+      localStorage.setItem('vlt-work-duration', String(workMinutes));
+      localStorage.setItem('vlt-break-duration', String(breakMinutes));
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2500);
     } catch (err) {
@@ -62,232 +58,232 @@ export const SettingsPage: React.FC = () => {
   const handleExportBackup = async () => {
     if (!user) return;
     setIsExporting(true);
+    setBackupNotice(null);
     try {
       const backup = await generateUserBackup(user.id);
       triggerBackupDownload(backup);
-      setExportSuccess(true);
-      setTimeout(() => setExportSuccess(false), 3000);
+      setBackupNotice({ type: 'success', text: 'File backup JSON berhasil diunduh.' });
     } catch (err) {
       console.error('[SettingsPage] Gagal membuat backup:', err);
-      alert('Gagal mengekspor data backup.');
+      setBackupNotice({ type: 'error', text: 'Gagal mengekspor data backup.' });
     } finally {
       setIsExporting(false);
     }
   };
 
-  const themeOptions: Array<{ id: ThemeMode; label: string; icon: React.ElementType; desc: string }> = [
-    { id: 'light', label: 'Terang (Light)', icon: Sun, desc: 'Latar belakang cerah dan kontras tajam' },
-    { id: 'dark', label: 'Gelap (Dark)', icon: Moon, desc: 'Warna gelap elegan dan ramah di mata' },
-    { id: 'system', label: 'Sistem (Auto)', icon: Monitor, desc: 'Mengikuti preferensi sistem operasi perangkat' },
+  const handleLogout = async () => {
+    if (window.confirm('Keluar dari sesi VLT?')) {
+      await signOut();
+    }
+  };
+
+  const themeOptions: Array<{ id: ThemeMode; label: string; icon: React.ElementType }> = [
+    { id: 'light', label: 'Terang', icon: Sun },
+    { id: 'dark', label: 'Gelap', icon: Moon },
+    { id: 'system', label: 'Sistem', icon: Monitor },
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 24, maxWidth: 960 }}>
-      {/* Header Info */}
-      <div style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 16,
-      }}>
-        <div>
-          <h2 style={{ fontSize: '1.375rem', fontWeight: 800 }}>Pengaturan & Preferensi</h2>
-          <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-            Kelola tampilan tema, preferensi timer belajar, dan mekanisme cadangan data VLT.
-          </p>
-        </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <h1 style={{ fontSize: '1.5rem', fontWeight: 800 }}>Settings</h1>
 
-        <Badge variant="primary" icon={<ShieldCheck size={13} />}>
-          Konfigurasi Personal
-        </Badge>
-      </div>
+      {/* Balanced 2-Column Layout */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
+          gap: 20,
+          alignItems: 'start',
+        }}
+      >
+        {/* Left Column: Theme + Account */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <Card style={{ padding: 24 }}>
+            <h2 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 14 }}>Tema Tampilan</h2>
 
-      {/* Tema Tampilan */}
-      <Card>
-        <div style={{ marginBottom: 16 }}>
-          <h3 style={{ fontSize: '1.0625rem', fontWeight: 700, marginBottom: 4 }}>
-            Tema Antarmuka
-          </h3>
-          <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-            Preferensi tema disimpan secara lokal di browser dan diterapkan langsung tanpa perlu reload.
-            Saat ini aktif: <strong>{resolvedTheme === 'dark' ? 'Mode Gelap' : 'Mode Terang'}</strong>.
-          </p>
-        </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+              {themeOptions.map((opt) => {
+                const Icon = opt.icon;
+                const isSelected = theme === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setTheme(opt.id)}
+                    style={{
+                      padding: '16px 12px',
+                      borderRadius: '14px',
+                      border: isSelected ? '2px solid var(--primary)' : '1px solid var(--border-subtle)',
+                      background: isSelected ? 'var(--primary-subtle)' : 'var(--bg-subtle)',
+                      color: isSelected ? 'var(--primary-text)' : 'var(--text-primary)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: 8,
+                      fontWeight: 600,
+                      fontSize: '0.84rem',
+                      transition: 'border-color var(--transition-fast), background-color var(--transition-fast)',
+                    }}
+                  >
+                    <Icon size={20} aria-hidden="true" />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
-          {themeOptions.map((opt) => {
-            const Icon = opt.icon;
-            const isSelected = theme === opt.id;
-            return (
-              <div
-                key={opt.id}
-                onClick={() => setTheme(opt.id)}
-                style={{
-                  padding: '16px',
-                  borderRadius: 'var(--radius-md)',
-                  border: isSelected ? '2px solid var(--primary)' : '1px solid var(--border-subtle)',
-                  background: isSelected ? 'var(--primary-subtle)' : 'var(--bg-subtle)',
-                  cursor: 'pointer',
-                  transition: 'all var(--transition-fast)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 8,
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 'var(--radius-sm)',
-                    background: isSelected ? 'var(--primary)' : 'var(--bg-surface)',
-                    color: isSelected ? '#FFFFFF' : 'var(--text-secondary)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}>
-                    <Icon size={18} />
+          {user && (
+            <Card style={{ padding: 24 }}>
+              <h2 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 14 }}>Akun</h2>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                  <div
+                    style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: '50%',
+                      background: 'var(--primary)',
+                      color: '#FFFFFF',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontWeight: 700,
+                      flexShrink: 0,
+                    }}
+                    aria-hidden="true"
+                  >
+                    {user.email ? user.email.charAt(0).toUpperCase() : 'V'}
                   </div>
-                  {isSelected && (
-                    <Badge variant="primary" icon={<Check size={12} />}>
-                      Aktif
-                    </Badge>
-                  )}
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
+                      {user.email ? user.email.split('@')[0] : 'Velgryn'}
+                    </div>
+                    <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {user.email}
+                    </div>
+                  </div>
                 </div>
-                <div style={{ fontWeight: 600, fontSize: '0.875rem', color: 'var(--text-primary)' }}>
-                  {opt.label}
-                </div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', lineHeight: 1.4 }}>
-                  {opt.desc}
-                </div>
+
+                <button type="button" onClick={handleLogout} className="vlt-btn vlt-btn-secondary vlt-btn-sm">
+                  <LogOut size={15} aria-hidden="true" />
+                  <span>Log Out</span>
+                </button>
               </div>
-            );
-          })}
-        </div>
-      </Card>
-
-      {/* Preferensi Pomodoro */}
-      <Card>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-          <Clock size={20} style={{ color: 'var(--primary)' }} />
-          <div>
-            <h3 style={{ fontSize: '1.0625rem', fontWeight: 700 }}>Preferensi Default Pomodoro</h3>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>Atur durasi default sesi fokus dan waktu jeda</span>
-          </div>
-        </div>
-
-        <form onSubmit={handleSaveTimerPreferences}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 20 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6, color: 'var(--text-primary)' }}>
-                Durasi Fokus (Menit)
-              </label>
-              <input
-                type="number"
-                min="5"
-                max="120"
-                value={workMinutes}
-                onChange={(e) => setWorkMinutes(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                style={{
-                  width: '100%',
-                  padding: '10px 14px',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-medium)',
-                  background: 'var(--bg-surface)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.875rem',
-                }}
-              />
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6, color: 'var(--text-primary)' }}>
-                Durasi Istirahat Singkat (Menit)
-              </label>
-              <input
-                type="number"
-                min="1"
-                max="60"
-                value={breakMinutes}
-                onChange={(e) => setBreakMinutes(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                style={{
-                  width: '100%',
-                  padding: '10px 14px',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-medium)',
-                  background: 'var(--bg-surface)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.875rem',
-                }}
-              />
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <button type="submit" className="vlt-btn vlt-btn-primary vlt-btn-sm">
-              Simpan Preferensi
-            </button>
-            {saveSuccess && (
-              <span style={{ fontSize: '0.8125rem', color: 'var(--accent-emerald)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                <Check size={14} /> Preferensi tersimpan di localStorage!
-              </span>
-            )}
-          </div>
-        </form>
-      </Card>
-
-      {/* Ekspor & Backup */}
-      <Card>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-          <Download size={20} style={{ color: 'var(--accent-cyan)' }} />
-          <div>
-            <h3 style={{ fontSize: '1.0625rem', fontWeight: 700 }}>Ekspor & Backup Data</h3>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>Mencegah kehilangan data sesuai Prinsip Produk #1</span>
-          </div>
-        </div>
-
-        <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: 16 }}>
-          Pengguna memegang kendali penuh atas data belajarnya. Seluruh course, roadmap lesson, target deadline, jadwal kalender, 
-          dan riwayat sesi Pomodoro aktual dapat dicadangkan ke dalam file JSON terstandar (schemaVersion: "1.0").
-        </p>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <button 
-            type="button" 
-            className="vlt-btn vlt-btn-primary vlt-btn-sm"
-            onClick={handleExportBackup}
-            disabled={isExporting}
-          >
-            {isExporting ? <RefreshCw size={14} className="vlt-spin" /> : <Download size={14} />}
-            <span>{isExporting ? 'Mengekspor Data...' : 'Ekspor Data JSON (v1.0)'}</span>
-          </button>
-
-          <button 
-            type="button" 
-            className="vlt-btn vlt-btn-secondary vlt-btn-sm"
-            onClick={() => setIsRestoreModalOpen(true)}
-          >
-            <Upload size={14} />
-            <span>Pulihkan Data dari Backup</span>
-          </button>
-
-          {exportSuccess && (
-            <span style={{ fontSize: '0.8125rem', color: 'var(--accent-emerald)', display: 'flex', alignItems: 'center', gap: 4 }}>
-              <CheckCircle2 size={15} /> File backup berhasil diunduh!
-            </span>
+            </Card>
           )}
         </div>
-      </Card>
 
+        {/* Right Column: Pomodoro Defaults + Backup/Restore */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <Card style={{ padding: 24 }}>
+            <h2 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 14 }}>Default Pomodoro</h2>
 
-      {/* Restore Modal */}
+            <form onSubmit={handleSaveTimerPreferences} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div>
+                  <label htmlFor="vlt-pref-work" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
+                    Fokus (Menit)
+                  </label>
+                  <input
+                    id="vlt-pref-work"
+                    type="number"
+                    min="5"
+                    max="120"
+                    className="vlt-input"
+                    value={workMinutes}
+                    onChange={(e) => setWorkMinutes(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="vlt-pref-break" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
+                    Istirahat (Menit)
+                  </label>
+                  <input
+                    id="vlt-pref-break"
+                    type="number"
+                    min="1"
+                    max="60"
+                    className="vlt-input"
+                    value={breakMinutes}
+                    onChange={(e) => setBreakMinutes(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <button type="submit" className="vlt-btn vlt-btn-primary vlt-btn-sm">
+                  Simpan Durasi
+                </button>
+                {saveSuccess && (
+                  <span style={{ fontSize: '0.8125rem', color: 'var(--accent-emerald-text)', display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 600 }}>
+                    <Check size={14} aria-hidden="true" />
+                    Tersimpan
+                  </span>
+                )}
+              </div>
+            </form>
+          </Card>
+
+          <Card style={{ padding: 24 }}>
+            <h2 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 8 }}>Backup & Pemulihan</h2>
+            <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginBottom: 16 }}>
+              Unduh seluruh course, jadwal, deadline, dan riwayat fokus dalam format JSON, atau pulihkan dari file cadangan.
+            </p>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="vlt-btn vlt-btn-primary vlt-btn-sm"
+                onClick={handleExportBackup}
+                disabled={isExporting}
+              >
+                {isExporting ? <RefreshCw size={14} className="vlt-spin" aria-hidden="true" /> : <Download size={14} aria-hidden="true" />}
+                <span>{isExporting ? 'Mengekspor...' : 'Ekspor JSON'}</span>
+              </button>
+
+              <button
+                type="button"
+                className="vlt-btn vlt-btn-secondary vlt-btn-sm"
+                onClick={() => {
+                  setBackupNotice(null);
+                  setIsRestoreModalOpen(true);
+                }}
+              >
+                <Upload size={14} aria-hidden="true" />
+                <span>Pulihkan Backup</span>
+              </button>
+            </div>
+
+            {backupNotice && (
+              <div
+                role={backupNotice.type === 'error' ? 'alert' : 'status'}
+                style={{
+                  marginTop: 14,
+                  padding: '10px 12px',
+                  borderRadius: 'var(--radius-md)',
+                  fontSize: '0.8125rem',
+                  fontWeight: 600,
+                  background: backupNotice.type === 'success' ? 'var(--accent-emerald-subtle)' : 'var(--accent-rose-subtle)',
+                  color: backupNotice.type === 'success' ? 'var(--accent-emerald-text)' : 'var(--accent-rose-text)',
+                }}
+              >
+                {backupNotice.text}
+              </div>
+            )}
+          </Card>
+        </div>
+      </div>
+
       {user && (
         <RestoreModal
           isOpen={isRestoreModalOpen}
           onClose={() => setIsRestoreModalOpen(false)}
           userId={user.id}
           onRestored={() => {
-            alert('Data backup berhasil dipulihkan. Halaman akan menyinkronkan data terbaru.');
+            setBackupNotice({ type: 'success', text: 'Data backup berhasil dipulihkan.' });
           }}
         />
       )}

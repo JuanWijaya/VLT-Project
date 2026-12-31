@@ -1,0 +1,548 @@
+/* ============================================================================
+ * Dashboard Layout & Components (Asymmetric Balanced Grid)
+ * ============================================================================ */
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (min-width: 1120px) {
+  .dash-grid {
+    grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
+    gap: 22px;
+  }
+}
+
+.dash-col-left,
+.dash-col-right {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* Greeting Banner */
+.dash-welcome {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 24px 26px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+@media (min-width: 700px) {
+  .dash-welcome {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+  }
+}
+
+.dash-welcome-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.dash-welcome-title {
+  font-size: clamp(1.35rem, 2.2vw, 1.625rem);
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+}
+
+.dash-welcome-desc {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  line-height: 1.55;
+  max-width: 520px;
+}
+
+.dash-welcome-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.dash-welcome-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(105px, 1fr));
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.dash-stat-tile {
+  background: var(--bg-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dash-stat-value {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.dash-stat-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-tertiary);
+}
+
+/* Middle 2-Card Metrics Row (Focus 7 Days + Course Progress Rings) */
+.dash-metrics-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+}
+
+@media (min-width: 680px) {
+  .dash-metrics-row {
+    grid-template-columns: 1.15fr 1fr;
+  }
+}
+
+.dash-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.dash-card-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.dash-card-sub {
+  font-size: 0.78rem;
+  color: var(--text-tertiary);
+  display: block;
+  margin-top: 2px;
+}
+
+/* 7-Day Focus Bar Chart */
+.dash-focus-hero {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.dash-focus-total {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.dash-focus-caption {
+  font-size: 0.8rem;
+  color: var(--text-tertiary);
+  font-weight: 500;
+}
+
+.dash-bars-wrap {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+  height: 148px;
+}
+
+.dash-bar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+}
+
+.dash-bar-num {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  min-height: 15px;
+}
+
+.dash-bar-track {
+  width: 100%;
+  max-width: 24px;
+  flex: 1;
+  background: var(--bg-subtle);
+  border-radius: 8px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.dash-bar-fill {
+  width: 100%;
+  border-radius: 8px;
+  background: rgba(59, 91, 219, 0.36);
+  transition: height var(--transition-normal);
+}
+
+.dash-bar-fill.is-active {
+  background: var(--primary);
+}
+
+[data-theme="dark"] .dash-bar-fill {
+  background: rgba(92, 124, 250, 0.42);
+}
+
+[data-theme="dark"] .dash-bar-fill.is-active {
+  background: var(--primary);
+}
+
+.dash-bar-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-tertiary);
+}
+
+.dash-bar-label.is-today {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* Course Progress Rings Grid (adapted from reference My Visit) */
+.dash-rings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 10px;
+}
+
+@media (min-width: 480px) {
+  .dash-rings-grid.has-many {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.dash-ring-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 6px;
+  border-radius: var(--radius-md);
+  transition: background-color var(--transition-fast);
+  text-align: center;
+  min-width: 0;
+}
+
+.dash-ring-btn:hover {
+  background: var(--bg-subtle);
+}
+
+.dash-ring-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+/* Course Priority List (Flat, hairline separated, NO left-stripe slop) */
+.dash-priority-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.dash-priority-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 4px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.dash-priority-row:first-child {
+  padding-top: 2px;
+}
+
+.dash-priority-row:last-child {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+
+.dash-priority-reorder {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.dash-reorder-btn {
+  width: 26px;
+  height: 20px;
+  border-radius: 6px;
+  color: var(--text-tertiary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.dash-reorder-btn:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.dash-reorder-btn:disabled {
+  opacity: 0.3;
+}
+
+.dash-priority-main {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding: 2px 4px;
+  border-radius: var(--radius-sm);
+}
+
+.dash-priority-main:hover .dash-priority-title {
+  color: var(--primary);
+}
+
+.dash-priority-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--transition-fast);
+}
+
+.dash-priority-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 3px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.dash-priority-urgent {
+  color: var(--accent-rose-text);
+  font-weight: 600;
+}
+
+.dash-priority-today {
+  color: var(--primary-text);
+  font-weight: 600;
+}
+
+.dash-priority-progress-wrap {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  width: 112px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 640px) {
+  .dash-priority-progress-wrap {
+    display: flex;
+  }
+}
+
+.dash-mini-track {
+  flex: 1;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.dash-mini-fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--primary);
+}
+
+.dash-mini-pct {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  width: 34px;
+  text-align: right;
+}
+
+/* Right Column: Today Schedule Timeline (Reference Calendar Card) */
+.dash-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dash-timeline-row {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+}
+
+.dash-timeline-hour {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+  padding-top: 12px;
+}
+
+.dash-timeline-card {
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: background-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.dash-timeline-card:hover {
+  background: var(--bg-hover);
+}
+
+.dash-timeline-card.is-featured {
+  background: var(--primary);
+  color: #FFFFFF;
+}
+
+.dash-timeline-card.is-featured:hover {
+  background: var(--primary-hover);
+}
+
+.dash-timeline-card.is-completed {
+  opacity: 0.65;
+}
+
+.dash-timeline-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-timeline-sub {
+  font-size: 0.75rem;
+  opacity: 0.82;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Right Column: Upcoming Deadlines (Reference Upcoming Events Card) */
+.dash-deadline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dash-deadline-row {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--bg-subtle);
+  transition: background-color var(--transition-fast);
+}
+
+.dash-deadline-row:hover {
+  background: var(--bg-hover);
+}
+
+.dash-date-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--primary-subtle);
+  color: var(--primary-text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1.1;
+}
+
+.dash-date-badge.is-overdue {
+  background: var(--accent-rose-subtle);
+  color: var(--accent-rose-text);
+}
+
+.dash-date-day {
+  font-size: 0.95rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-date-mon {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.dash-deadline-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.dash-deadline-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-deadline-meta {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  margin-top: 2px;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-deadline-meta.is-overdue {
+  color: var(--accent-rose-text);
+  font-weight: 600;
+}

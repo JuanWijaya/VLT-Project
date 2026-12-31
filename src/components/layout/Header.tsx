@@ -1,129 +1,236 @@
-import React from 'react';
-import { Sun, Moon, Layers, ShieldCheck, LogOut, Flame } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Sun, Moon, Layers, Search, BookOpen, CalendarDays, Target } from 'lucide-react';
 import type { NavPage } from '../../types';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useFocus } from '../../context/FocusContext';
+import { fetchUserCourses } from '../../lib/roadmap/service';
+import { fetchSchedules, fetchDeadlines } from '../../lib/calendar/service';
 import { navigationItems } from './Sidebar';
 
 interface HeaderProps {
   currentPage: NavPage;
-  onNavigate?: (page: NavPage) => void;
+  onNavigate: (page: NavPage) => void;
+  onOpenCourse: (courseId: string) => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
+interface SearchEntry {
+  id: string;
+  type: 'course' | 'schedule' | 'deadline';
+  title: string;
+  subtitle: string;
+}
+
+export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate, onOpenCourse }) => {
   const { resolvedTheme, toggleTheme } = useTheme();
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const { activeSession, liveActualSeconds, isRunning } = useFocus();
+
+  const [query, setQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchItems, setSearchItems] = useState<SearchEntry[]>([]);
+  const [loadedSearch, setLoadedSearch] = useState(false);
+  const searchRef = useRef<HTMLDivElement | null>(null);
+
   const currentItem = navigationItems.find((item) => item.id === currentPage);
+  const displayName = user?.email ? user.email.split('@')[0] : 'Velgryn';
+  const userInitial = displayName.charAt(0).toUpperCase();
 
-  const userInitial = user?.email ? user.email.charAt(0).toUpperCase() : 'V';
-  const displayEmail = user?.email || 'Self-Use Mode';
-
-  const remainingSeconds = activeSession 
-    ? Math.max(0, activeSession.targetDurationSeconds - liveActualSeconds) 
+  const remainingSeconds = activeSession
+    ? Math.max(0, activeSession.targetDurationSeconds - liveActualSeconds)
     : 0;
   const remMinutes = Math.floor(remainingSeconds / 60);
   const remSecs = remainingSeconds % 60;
   const timerFormatted = `${String(remMinutes).padStart(2, '0')}:${String(remSecs).padStart(2, '0')}`;
 
-  const handleLogout = async () => {
-    if (window.confirm('Apakah Anda yakin ingin keluar dari sesi VLT?')) {
-      await signOut();
+  // Load searchable data lazily on first focus
+  const loadSearchIndex = async () => {
+    if (!user || loadedSearch) return;
+    setLoadedSearch(true);
+    try {
+      const [courses, schedules, deadlines] = await Promise.all([
+        fetchUserCourses(user.id),
+        fetchSchedules(user.id),
+        fetchDeadlines(user.id),
+      ]);
+
+      const entries: SearchEntry[] = [
+        ...courses.map((c) => ({
+          id: c.id,
+          type: 'course' as const,
+          title: c.title,
+          subtitle: `${c.completedLessons}/${c.totalLessons} lesson (${c.progressPercentage}%)`,
+        })),
+        ...schedules
+          .filter((s) => s.status !== 'cancelled')
+          .slice(0, 20)
+          .map((s) => ({
+            id: s.id,
+            type: 'schedule' as const,
+            title: s.title,
+            subtitle: 'Jadwal Calendar',
+          })),
+        ...deadlines
+          .filter((d) => d.status === 'pending')
+          .slice(0, 20)
+          .map((d) => ({
+            id: d.id,
+            type: 'deadline' as const,
+            title: d.title,
+            subtitle: 'Deadline',
+          })),
+      ];
+      setSearchItems(entries);
+    } catch {
+      setLoadedSearch(false);
+    }
+  };
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+        setSearchOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSearchOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, []);
+
+  const trimmedQuery = query.trim().toLowerCase();
+  const filteredResults = trimmedQuery
+    ? searchItems.filter((item) => item.title.toLowerCase().includes(trimmedQuery)).slice(0, 6)
+    : [];
+
+  const handleSelectResult = (item: SearchEntry) => {
+    setQuery('');
+    setSearchOpen(false);
+    if (item.type === 'course') {
+      onOpenCourse(item.id);
+    } else {
+      onNavigate('calendar');
     }
   };
 
   return (
     <header className="vlt-header">
       <div className="header-left">
-        {/* Mobile brand presentation */}
+        {/* Mobile Brand */}
         <div className="header-mobile-brand">
-          <div className="brand-icon-box" style={{ width: 32, height: 32, borderRadius: 8 }}>
+          <div className="header-mobile-mark" aria-hidden="true">
             <Layers size={17} />
           </div>
-          <div>
-            <span style={{ fontWeight: 700, fontSize: '0.9375rem', color: 'var(--text-primary)' }}>VLT</span>
-            <span style={{ fontSize: '0.6875rem', color: 'var(--text-tertiary)', marginLeft: 6 }}>{currentItem?.label}</span>
-          </div>
+          <span className="header-mobile-title">{currentItem?.label || 'VLT'}</span>
         </div>
 
-        {/* Desktop title presentation */}
-        <div className="header-title-wrapper">
-          <h1 className="header-page-title">{currentItem?.label || 'Dashboard'}</h1>
-          <span className="header-page-subtitle">{currentItem?.description}</span>
+        {/* Clean Global Search Bar */}
+        <div className="header-search-wrap" ref={searchRef}>
+          <label htmlFor="vlt-global-search" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>
+            Cari course atau agenda
+          </label>
+          <input
+            id="vlt-global-search"
+            type="search"
+            className="header-search-input"
+            placeholder="Cari course, jadwal, atau deadline..."
+            value={query}
+            onFocus={() => {
+              setSearchOpen(true);
+              loadSearchIndex();
+            }}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setSearchOpen(true);
+            }}
+          />
+          <span className="header-search-icon" aria-hidden="true">
+            <Search size={16} />
+          </span>
+
+          {searchOpen && trimmedQuery.length > 0 && (
+            <div className="header-search-dropdown" role="listbox" aria-label="Hasil pencarian">
+              {filteredResults.length === 0 ? (
+                <div style={{ padding: '14px 16px', fontSize: '0.8125rem', color: 'var(--text-tertiary)' }}>
+                  Tidak ada hasil untuk &ldquo;{query.trim()}&rdquo;
+                </div>
+              ) : (
+                filteredResults.map((item) => (
+                  <button
+                    key={`${item.type}-${item.id}`}
+                    type="button"
+                    role="option"
+                    aria-selected={false}
+                    className="header-search-result"
+                    onClick={() => handleSelectResult(item)}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                      <span style={{ color: item.type === 'deadline' ? 'var(--accent-rose)' : 'var(--primary)', flexShrink: 0, display: 'inline-flex' }}>
+                        {item.type === 'course' && <BookOpen size={15} aria-hidden="true" />}
+                        {item.type === 'schedule' && <CalendarDays size={15} aria-hidden="true" />}
+                        {item.type === 'deadline' && <Target size={15} aria-hidden="true" />}
+                      </span>
+                      <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {item.title}
+                      </span>
+                    </span>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', flexShrink: 0 }}>
+                      {item.subtitle}
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          )}
         </div>
       </div>
 
       <div className="header-right">
-        {/* Active Focus Mini-Timer Pill */}
+        {/* Live Focus Session Chip (only shown when a real session is active) */}
         {activeSession && (
           <button
-            onClick={() => onNavigate?.('focus')}
-            style={{
-              padding: '5px 12px',
-              borderRadius: 'var(--radius-full)',
-              background: isRunning ? 'var(--accent-amber-subtle)' : 'var(--bg-subtle)',
-              border: `1px solid ${isRunning ? 'rgba(245, 158, 11, 0.4)' : 'var(--border-subtle)'}`,
-              color: isRunning ? 'var(--accent-amber-text)' : 'var(--text-secondary)',
-              fontSize: '0.8125rem',
-              fontWeight: 600,
-              fontFamily: 'var(--font-mono)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 7,
-              cursor: 'pointer',
-              transition: 'all var(--transition-fast)',
-            }}
-            title="Sesi fokus aktif. Klik untuk membuka Focus Room."
+            type="button"
+            onClick={() => onNavigate('focus')}
+            className={`header-focus-chip ${!isRunning ? 'is-paused' : ''}`}
+            title="Buka Focus Room"
+            aria-label={`Sesi fokus aktif ${timerFormatted}`}
           >
-            <Flame 
-              size={14} 
-              style={{ 
-                color: isRunning ? 'var(--accent-amber)' : 'var(--text-tertiary)',
-              }} 
-            />
+            <span className="header-focus-dot" aria-hidden="true" />
             <span>{timerFormatted}</span>
-            <span style={{ fontSize: '0.6875rem', fontWeight: 500, fontFamily: 'var(--font-sans)', opacity: 0.85 }}>
-              {activeSession.status === 'paused' ? 'Dijeda' : (activeSession.mode === 'work' ? 'Fokus' : 'Break')}
+            <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>
+              {activeSession.status === 'paused' ? 'Dijeda' : activeSession.mode === 'work' ? 'Fokus' : 'Break'}
             </span>
           </button>
         )}
 
-        {/* Status pill: Personal Self-Use */}
-        <div className="user-status-pill" title={`Terautentikasi: ${displayEmail}`}>
-          <ShieldCheck size={14} style={{ color: 'var(--accent-emerald)' }} />
-          <span style={{ maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {user?.email ? user.email.split('@')[0] : 'Self-Use'}
-          </span>
-        </div>
-
-        {/* Theme Toggle Button */}
+        {/* Light / Dark Theme Toggle */}
         <button
+          type="button"
           onClick={toggleTheme}
           className="theme-toggle-btn"
           aria-label={`Ganti ke tema ${resolvedTheme === 'dark' ? 'terang' : 'gelap'}`}
-          title={`Tema saat ini: ${resolvedTheme === 'dark' ? 'Gelap (Dark)' : 'Terang (Light)'}. Klik untuk beralih.`}
+          title={resolvedTheme === 'dark' ? 'Tema Terang' : 'Tema Gelap'}
         >
-          {resolvedTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+          {resolvedTheme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
         </button>
 
-        {/* User Pill */}
-        <div 
-          className="user-avatar"
-          title={`Akun: ${displayEmail}`}
-        >
-          {userInitial}
-        </div>
-
-        {/* Logout Button */}
+        {/* Clean User Profile Chip */}
         <button
-          onClick={handleLogout}
-          className="vlt-btn-icon"
-          title="Keluar dari akun (Logout)"
-          aria-label="Logout"
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          type="button"
+          onClick={() => onNavigate('settings')}
+          className="header-profile-btn"
+          title={user?.email || displayName}
+          aria-label="Buka pengaturan akun"
         >
-          <LogOut size={18} />
+          <span className="user-avatar" aria-hidden="true">
+            {userInitial}
+          </span>
+          <span className="header-profile-name">{displayName}</span>
         </button>
       </div>
     </header>

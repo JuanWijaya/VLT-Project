@@ -1,28 +1,42 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  FileJson, 
-  Upload, 
-  Layers, 
-  BookOpen,
-  ListTree
-} from 'lucide-react';
-import { Card } from '../components/common/Card';
-import { Badge } from '../components/common/Badge';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { Upload, BookOpen, ListTree, RotateCcw } from 'lucide-react';
 import { EmptyState } from '../components/common/EmptyState';
 import { useAuth } from '../context/AuthContext';
 import { fetchUserCourses } from '../lib/roadmap/service';
+import {
+  getStoredCourseOrder,
+  saveStoredCourseOrder,
+  clearStoredCourseOrder,
+  sortCoursesWithManualOrder,
+} from '../lib/priorities/service';
 import type { EnrichedCourse, RoadmapFileV1 } from '../lib/roadmap/types';
 import { CourseCard } from '../components/roadmap/CourseCard';
 import { CourseDetailView } from '../components/roadmap/CourseDetailView';
 import { RoadmapImportModal } from '../components/roadmap/RoadmapImportModal';
 import { AIRoadmapModal } from '../components/roadmap/AIRoadmapModal';
 
-export const MyLearningPage: React.FC = () => {
+interface MyLearningPageProps {
+  initialCourseId?: string | null;
+  onConsumeInitialCourse?: () => void;
+}
+
+export const MyLearningPage: React.FC<MyLearningPageProps> = ({
+  initialCourseId = null,
+  onConsumeInitialCourse,
+}) => {
   const { user } = useAuth();
   const [courses, setCourses] = useState<EnrichedCourse[]>([]);
+  const [manualOrderIds, setManualOrderIds] = useState<string[] | null>(null);
   const [selectedCourse, setSelectedCourse] = useState<EnrichedCourse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Drag-and-drop state
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const [reorderStatus, setReorderStatus] = useState<string>('');
+
+  // Modal states
   const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
   const [pendingImportDraft, setPendingImportDraft] = useState<{
     roadmap: RoadmapFileV1;
@@ -63,78 +77,208 @@ export const MyLearningPage: React.FC = () => {
     setIsAIModalOpen(true);
   };
 
-  const loadCourses = async () => {
+  const loadCourses = useCallback(async () => {
     if (!user) return;
     setLoading(true);
     setError(null);
     try {
+      const storedOrder = getStoredCourseOrder(user.id);
+      setManualOrderIds(storedOrder);
+
       const data = await fetchUserCourses(user.id);
       setCourses(data);
-      // Sinkronkan selectedCourse secara aman menggunakan functional update
-      // untuk mencegah stale closure mengembalikan pengguna ke detail saat sedang navigasi kembali
       setSelectedCourse((prev) => {
         if (!prev) return null;
-        const found = data.find((c) => c.id === prev.id);
-        return found || null;
+        return data.find((c) => c.id === prev.id) || null;
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat daftar course dari Supabase.');
+      setError(err instanceof Error ? err.message : 'Gagal memuat daftar course.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]);
 
   useEffect(() => {
     loadCourses();
-  }, [user]);
+  }, [loadCourses]);
+
+  useEffect(() => {
+    if (!initialCourseId || courses.length === 0) return;
+    const match = courses.find((c) => c.id === initialCourseId);
+    if (match) {
+      setSelectedCourse(match);
+      onConsumeInitialCourse?.();
+    }
+  }, [initialCourseId, courses, onConsumeInitialCourse]);
+
+  const orderedCourses = useMemo(
+    () => sortCoursesWithManualOrder(courses, manualOrderIds),
+    [courses, manualOrderIds]
+  );
+
+  const commitCourseOrder = useCallback(
+    (sourceId: string, targetId: string) => {
+      if (!user || sourceId === targetId) return;
+
+      const ids = orderedCourses.map((c) => c.id);
+      const fromIndex = ids.indexOf(sourceId);
+      const toIndex = ids.indexOf(targetId);
+      if (fromIndex < 0 || toIndex < 0) return;
+
+      const nextIds = [...ids];
+      const [moved] = nextIds.splice(fromIndex, 1);
+      nextIds.splice(toIndex, 0, moved);
+
+      setManualOrderIds(nextIds);
+      saveStoredCourseOrder(user.id, nextIds);
+
+      const movedCourse = orderedCourses[fromIndex];
+      if (movedCourse) {
+        setReorderStatus(`Urutan prioritas ${movedCourse.title} dipindah ke posisi ${toIndex + 1}.`);
+      }
+    },
+    [user, orderedCourses]
+  );
+
+  const handleKeyboardMove = (courseId: string, direction: 'prev' | 'next') => {
+    const idx = orderedCourses.findIndex((c) => c.id === courseId);
+    if (idx < 0) return;
+    const targetIdx = direction === 'prev' ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= orderedCourses.length) return;
+    commitCourseOrder(courseId, orderedCourses[targetIdx].id);
+  };
+
+  const handleResetOrder = () => {
+    if (!user) return;
+    clearStoredCourseOrder(user.id);
+    setManualOrderIds(null);
+    setReorderStatus('Urutan course dikembalikan ke urutan awal.');
+  };
+
+  // HTML5 Drag Handlers (Desktop)
+  const handleDragStart = (courseId: string, e: React.DragEvent<HTMLDivElement>) => {
+    setDraggingId(courseId);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', courseId);
+  };
+
+  const handleDragOver = (courseId: string, e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (draggingId && draggingId !== courseId && dragOverId !== courseId) {
+      setDragOverId(courseId);
+    }
+  };
+
+  const handleDragLeave = (courseId: string) => {
+    if (dragOverId === courseId) {
+      setDragOverId(null);
+    }
+  };
+
+  const handleDrop = (targetCourseId: string, e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const sourceId = draggingId || e.dataTransfer.getData('text/plain');
+    if (sourceId && sourceId !== targetCourseId) {
+      commitCourseOrder(sourceId, targetCourseId);
+    }
+    setDraggingId(null);
+    setDragOverId(null);
+  };
+
+  const handleDragEnd = () => {
+    setDraggingId(null);
+    setDragOverId(null);
+  };
+
+  // Touch Drag Handlers (Mobile & Tablet via grip handle)
+  const handleTouchDragStart = (courseId: string, e: React.TouchEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    setDraggingId(courseId);
+    setDragOverId(null);
+  };
+
+  const handleTouchDragMove = (e: React.TouchEvent<HTMLButtonElement>) => {
+    if (!draggingId) return;
+    const touch = e.touches[0];
+    if (!touch) return;
+    const el = document.elementFromPoint(touch.clientX, touch.clientY);
+    const cardEl = el?.closest<HTMLElement>('[data-course-id]');
+    const targetId = cardEl?.dataset.courseId || null;
+    if (targetId && targetId !== draggingId) {
+      setDragOverId(targetId);
+    } else if (!targetId) {
+      setDragOverId(null);
+    }
+  };
+
+  const handleTouchDragEnd = () => {
+    if (draggingId && dragOverId && draggingId !== dragOverId) {
+      commitCourseOrder(draggingId, dragOverId);
+    }
+    setDraggingId(null);
+    setDragOverId(null);
+  };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-      {/* 
-        TAMPILAN 1: DETAIL COURSE VIEW
-        Jika selectedCourse aktif, tampilkan CourseDetailView
-      */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div
+        role="status"
+        aria-live="polite"
+        style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0, 0, 0, 0)' }}
+      >
+        {reorderStatus}
+      </div>
+
       {selectedCourse && user ? (
         <CourseDetailView
           key={`${selectedCourse.id}-${detailVersion}`}
           courseId={selectedCourse.id}
           userId={user.id}
-          onBack={() => {
-            setSelectedCourse(null);
-          }}
+          onBack={() => setSelectedCourse(null)}
           onOpenImport={openManualImport}
           onOpenExpandWithAI={openExpandCourseWithAI}
           onCourseDeleted={() => {
             setSelectedCourse(null);
             loadCourses();
           }}
-          onCourseUpdated={() => {
-            loadCourses();
-          }}
+          onCourseUpdated={() => loadCourses()}
         />
       ) : (
-        /* 
-          TAMPILAN 2: DAFTAR COURSE UTAMA & IMPORT HERO
-        */
         <>
-          {/* Header Info */}
+          {/* Clean Page Header */}
           <div style={{
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 16,
+            gap: 14,
           }}>
-            <div>
-              <h2 style={{ fontSize: '1.375rem', fontWeight: 800 }}>My Learning & Roadmap Management</h2>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+              <h1 style={{ fontSize: '1.5rem', fontWeight: 800 }}>My Learning</h1>
+              {!loading && (
+                <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-tertiary)' }}>
+                  {orderedCourses.length} course
+                </span>
+              )}
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              {manualOrderIds && orderedCourses.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handleResetOrder}
+                  className="vlt-btn vlt-btn-subtle vlt-btn-sm"
+                  title="Kembalikan urutan course ke bawaan"
+                >
+                  <RotateCcw size={14} aria-hidden="true" />
+                  <span>Reset Urutan</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={openFreshAIGenerator}
                 className="vlt-btn vlt-btn-primary"
-                style={{ padding: '8px 16px', fontSize: '0.875rem', minHeight: 44 }}
               >
                 <ListTree size={16} aria-hidden="true" />
                 <span>Susun dengan AI</span>
@@ -143,7 +287,6 @@ export const MyLearningPage: React.FC = () => {
                 type="button"
                 onClick={openManualImport}
                 className="vlt-btn vlt-btn-secondary"
-                style={{ padding: '8px 16px', fontSize: '0.875rem', minHeight: 44 }}
               >
                 <Upload size={16} aria-hidden="true" />
                 <span>Impor JSON</span>
@@ -151,145 +294,78 @@ export const MyLearningPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Error Notice jika fetch gagal */}
           {error && (
-            <div style={{
-              background: 'var(--accent-rose-subtle)',
-              padding: '14px 18px',
-              borderRadius: 'var(--radius-md)',
-              color: 'var(--accent-rose-text)',
-              fontSize: '0.875rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}>
+            <div
+              role="alert"
+              style={{
+                background: 'var(--accent-rose-subtle)',
+                padding: '12px 16px',
+                borderRadius: 'var(--radius-md)',
+                color: 'var(--accent-rose-text)',
+                fontSize: '0.875rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+              }}
+            >
               <span>{error}</span>
-              <button onClick={loadCourses} className="vlt-btn vlt-btn-subtle vlt-btn-sm">
+              <button type="button" onClick={loadCourses} className="vlt-btn vlt-btn-secondary vlt-btn-sm">
                 Coba Lagi
               </button>
             </div>
           )}
 
-          {/* Course List / Empty State */}
           {loading ? (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '60px 20px', gap: 12 }}>
-              <div className="status-dot-pulse" style={{ width: 14, height: 14 }} />
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '64px 20px', gap: 12 }}>
+              <div className="vlt-loading-ring" aria-hidden="true" />
               <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-                Memuat daftar roadmap dari Supabase...
+                Memuat daftar course...
               </span>
             </div>
-          ) : courses.length === 0 ? (
-            <>
-              {/* JSON Import Specification Notice (FR-LEARN-01 & Section 14.4) */}
-              <Card style={{ background: 'linear-gradient(135deg, var(--bg-surface) 0%, var(--bg-subtle) 100%)' }}>
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
-                  <div style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 'var(--radius-md)',
-                    background: 'var(--primary-subtle)',
-                    color: 'var(--primary)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}>
-                    <FileJson size={22} />
-                  </div>
-
-                  <div style={{ flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                      <h3 style={{ fontSize: '1rem', fontWeight: 700 }}>Ketentuan Impor Roadmap (FR-LEARN-01 & PRD 14.4)</h3>
-                      <Badge variant="amber">Aturan Ketat</Badge>
-                    </div>
-                    <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: 12 }}>
-                      Course baru <strong>hanya</strong> dibuat melalui impor file JSON. Tidak disediakan form manual agar hierarki lesson tetap stabil.
-                      File wajib memiliki <code>schemaVersion: "1.0"</code>, ID permanen unik, dan divalidasi dengan alur Preview & Merge transparan.
-                    </p>
-
-                    <div style={{
-                      background: 'var(--bg-base)',
-                      padding: '12px 16px',
-                      borderRadius: 'var(--radius-md)',
-                      border: '1px solid var(--border-subtle)',
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: '0.75rem',
-                      color: 'var(--text-secondary)',
-                      lineHeight: 1.6,
-                    }}>
-                      <div>&#123;</div>
-                      <div style={{ paddingLeft: 16 }}>
-                        <span style={{ color: 'var(--primary)' }}>"schemaVersion"</span>: <span style={{ color: 'var(--accent-emerald)' }}>"1.0"</span>,
-                      </div>
-                      <div style={{ paddingLeft: 16 }}>
-                        <span style={{ color: 'var(--primary)' }}>"course"</span>: &#123; <span style={{ color: 'var(--primary)' }}>"id"</span>: <span style={{ color: 'var(--accent-emerald)' }}>"crs-react-pro"</span>, <span style={{ color: 'var(--primary)' }}>"title"</span>: <span style={{ color: 'var(--accent-emerald)' }}>"React 19 Advanced"</span> &#125;,
-                      </div>
-                      <div style={{ paddingLeft: 16 }}>
-                        <span style={{ color: 'var(--primary)' }}>"lessons"</span>: [ &#123; <span style={{ color: 'var(--primary)' }}>"id"</span>: <span style={{ color: 'var(--accent-emerald)' }}>"lsn-001"</span>, <span style={{ color: 'var(--primary)' }}>"title"</span>: <span style={{ color: 'var(--accent-emerald)' }}>"Server Actions"</span>, <span style={{ color: 'var(--primary)' }}>"order"</span>: 1 &#125; ]
-                      </div>
-                      <div>&#125;</div>
-                    </div>
-                  </div>
-                </div>
-              </Card>
-
-              {/* Empty State dengan Call-to-Action */}
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <Layers size={18} style={{ color: 'var(--primary)' }} />
-                    <h3 style={{ fontSize: '1.0625rem', fontWeight: 700 }}>Daftar Course Tersimpan</h3>
-                  </div>
-                  <Badge variant="subtle">0 Course</Badge>
-                </div>
-
-                <EmptyState
-                  icon={<BookOpen size={24} />}
-                  title="Belum ada roadmap yang diimpor"
-                  description="Susun roadmap baru dengan bantuan AI atau impor file JSON berversi 1.0 untuk menambahkan course pertama Anda."
-                  action={{
-                    label: 'Susun Roadmap dengan AI',
-                    onClick: openFreshAIGenerator,
-                  }}
-                />
-              </div>
-            </>
+          ) : orderedCourses.length === 0 ? (
+            <div className="vlt-card" style={{ padding: 28 }}>
+              <EmptyState
+                icon={<BookOpen size={22} />}
+                title="Belum ada course tersimpan"
+                description="Susun roadmap baru dengan bantuan AI atau impor file JSON roadmap untuk mulai melacak progres belajar."
+                action={{
+                  label: 'Susun dengan AI',
+                  onClick: openFreshAIGenerator,
+                }}
+              />
+            </div>
           ) : (
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Layers size={18} style={{ color: 'var(--primary)' }} />
-                  <h3 style={{ fontSize: '1.0625rem', fontWeight: 700 }}>
-                    Course Aktif ({courses.length})
-                  </h3>
-                </div>
-              </div>
-
-              {/* Grid Cards Course */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-                gap: 20,
-              }}>
-                {courses.map((course) => (
-                  <CourseCard
-                    key={course.id}
-                    course={course}
-                    onSelect={(c) => setSelectedCourse(c)}
-                  />
-                ))}
-              </div>
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))',
+              gap: 18,
+            }}>
+              {orderedCourses.map((course, idx) => (
+                <CourseCard
+                  key={course.id}
+                  course={course}
+                  index={idx}
+                  totalCount={orderedCourses.length}
+                  isDragging={draggingId === course.id}
+                  isDragOver={dragOverId === course.id}
+                  onSelect={(c) => setSelectedCourse(c)}
+                  onDragStart={handleDragStart}
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                  onDrop={handleDrop}
+                  onDragEnd={handleDragEnd}
+                  onTouchDragStart={handleTouchDragStart}
+                  onTouchDragMove={handleTouchDragMove}
+                  onTouchDragEnd={handleTouchDragEnd}
+                  onKeyboardMove={handleKeyboardMove}
+                />
+              ))}
             </div>
           )}
-
         </>
       )}
 
-      {/* 
-        MODAL DIALOG IMPORT JSON & AI ROADMAP GENERATOR
-        Ditempatkan di luar kondisi selectedCourse sehingga SELALU TERSEDIA di DOM 
-        saat dipanggil baik dari halaman utama maupun dari halaman detail course.
-      */}
       {user && (
         <>
           <AIRoadmapModal

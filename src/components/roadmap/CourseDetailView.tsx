@@ -8,7 +8,6 @@ import {
   Upload,
   Trash2,
   AlertTriangle,
-  Layers,
   ListTree,
   Pencil,
   CheckCircle2,
@@ -63,28 +62,32 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
   const [updatingLessonId, setUpdatingLessonId] = useState<string | null>(null);
   const [isReordering, setIsReordering] = useState<boolean>(false);
 
-  // Stage B management modals & feedback
   const [isEditCourseOpen, setIsEditCourseOpen] = useState<boolean>(false);
   const [editingLesson, setEditingLesson] = useState<EnrichedLesson | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  const loadData = async () => {
+  useEffect(() => {
+    let active = true;
     setLoading(true);
     setError(null);
-    try {
-      const data = await fetchCourseDetails(courseId, userId);
-      setCourse(data.course);
-      setLessons(data.lessons);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat detail course.');
-    } finally {
-      setLoading(false);
-    }
-  };
+    fetchCourseDetails(courseId, userId)
+      .then((data) => {
+        if (!active) return;
+        setCourse(data.course);
+        setLessons(data.lessons);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : 'Gagal memuat detail course.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-  useEffect(() => {
-    loadData();
+    return () => {
+      active = false;
+    };
   }, [courseId, userId]);
 
   const showFeedback = (type: 'success' | 'error', message: string) => {
@@ -135,7 +138,7 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
           }
         : prev
     );
-    showFeedback('success', 'Detail course berhasil diperbarui.');
+    showFeedback('success', 'Detail course diperbarui.');
     onCourseUpdated?.();
   };
 
@@ -155,7 +158,7 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
           : l
       )
     );
-    showFeedback('success', 'Detail lesson berhasil diperbarui.');
+    showFeedback('success', 'Detail lesson diperbarui.');
   };
 
   const handleMoveLesson = async (index: number, direction: 'up' | 'down') => {
@@ -227,7 +230,7 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
           }
         : prev
     );
-    showFeedback('success', `Lesson "${deleteTarget.lesson.title}" berhasil dihapus.`);
+    showFeedback('success', `Lesson "${deleteTarget.lesson.title}" dihapus.`);
     onCourseUpdated?.();
   };
 
@@ -238,8 +241,8 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '60px 20px', gap: 12 }}>
-        <div className="status-dot-pulse" style={{ width: 14, height: 14 }} />
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '64px 20px', gap: 12 }}>
+        <div className="vlt-loading-ring" aria-hidden="true" />
         <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>Memuat detail course...</span>
       </div>
     );
@@ -250,7 +253,7 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <button type="button" onClick={onBack} className="vlt-cd-action-btn vlt-btn-secondary" style={{ width: 'fit-content' }}>
           <ArrowLeft size={16} aria-hidden="true" />
-          <span>Kembali ke Semua Course</span>
+          <span>Semua Course</span>
         </button>
         <div className="vlt-cd-feedback vlt-cd-feedback-error" role="alert">
           <span>{error || 'Course tidak ditemukan.'}</span>
@@ -263,8 +266,8 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
   const canReorder = statusFilter === 'ALL' && lessons.length > 1;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-      {/* Top Navigation & Management Actions */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {/* Top Bar */}
       <div className="vlt-cd-top-bar">
         <button
           type="button"
@@ -281,27 +284,24 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
             type="button"
             onClick={() => onOpenExpandWithAI(courseToRoadmapFile(course, lessons))}
             className="vlt-cd-action-btn vlt-btn-primary"
-            title="Tambahkan atau perbarui lesson pada course ini dengan bantuan AI"
           >
             <ListTree size={15} aria-hidden="true" />
-            <span>Kembangkan dengan AI</span>
+            <span>Kembangkan AI</span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsEditCourseOpen(true)}
             className="vlt-cd-action-btn vlt-btn-secondary"
-            title="Ubah judul atau deskripsi course ini"
           >
             <Pencil size={15} aria-hidden="true" />
-            <span>Edit Course</span>
+            <span>Edit</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenImport}
             className="vlt-cd-action-btn vlt-btn-secondary"
-            title="Impor ulang file JSON untuk memperbarui course ini"
           >
             <Upload size={15} aria-hidden="true" />
             <span>Impor Ulang</span>
@@ -311,15 +311,15 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
             type="button"
             onClick={() => setDeleteTarget({ type: 'course', course })}
             className="vlt-cd-action-btn vlt-cd-btn-danger-outline"
-            title="Hapus course ini beserta lesson di dalamnya"
+            aria-label="Hapus course"
+            title="Hapus course"
           >
             <Trash2 size={15} aria-hidden="true" />
-            <span>Hapus Course</span>
+            <span>Hapus</span>
           </button>
         </div>
       </div>
 
-      {/* Inline Feedback Notice */}
       {feedback && (
         <div
           className={`vlt-cd-feedback ${
@@ -347,247 +347,225 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
         </div>
       )}
 
-      {/* Course Header Banner */}
-      <Card style={{ background: 'linear-gradient(135deg, var(--bg-surface) 0%, var(--bg-subtle) 100%)', padding: 24 }}>
-        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-          <Badge variant={isCompleted ? 'emerald' : 'primary'}>
-            {isCompleted ? 'Course Selesai' : 'Roadmap Aktif'}
-          </Badge>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-            ID: {course.stableId}
-          </span>
-        </div>
-
-        <h2 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: 8, color: 'var(--text-primary)' }}>
-          {course.title}
-        </h2>
-        <p style={{ fontSize: '0.9375rem', color: 'var(--text-secondary)', lineHeight: 1.6, maxWidth: 840, marginBottom: 24 }}>
-          {course.description || 'Belum ada deskripsi course. Klik Edit Course untuk menambahkan ringkasan.'}
-        </p>
-
-        {/* Big Progress Section */}
-        <div style={{
-          background: 'var(--bg-surface)',
-          border: '1px solid var(--border-subtle)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '16px 20px',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Layers size={18} style={{ color: 'var(--primary)' }} aria-hidden="true" />
-              <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                Progres Pembelajaran
-              </span>
-              <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                ({course.completedLessons} dari {course.totalLessons} lesson selesai)
-              </span>
-            </div>
-
-            <div style={{ fontSize: '1.25rem', fontWeight: 800, color: isCompleted ? 'var(--accent-emerald)' : 'var(--primary)' }}>
-              {course.progressPercentage}%
-            </div>
+      {/* Clean Course Summary Card (flat, no gradient, no nested box) */}
+      <Card style={{ padding: 24 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
+          <div style={{ flex: 1, minWidth: 240 }}>
+            <h1 style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: course.description ? 8 : 0 }}>
+              {course.title}
+            </h1>
+            {course.description && (
+              <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.55, maxWidth: 760 }}>
+                {course.description}
+              </p>
+            )}
           </div>
 
-          <div style={{
-            height: 10,
+          <div style={{ textAlign: 'right', flexShrink: 0 }}>
+            <div
+              className="tabular-nums"
+              style={{
+                fontSize: '1.65rem',
+                fontWeight: 800,
+                color: isCompleted ? 'var(--accent-emerald)' : 'var(--primary)',
+                lineHeight: 1.1,
+              }}
+            >
+              {course.progressPercentage}%
+            </div>
+            <div className="tabular-nums" style={{ fontSize: '0.78rem', color: 'var(--text-tertiary)', marginTop: 4 }}>
+              {course.completedLessons} / {course.totalLessons} lesson
+            </div>
+          </div>
+        </div>
+
+        <div
+          style={{
+            height: 8,
             width: '100%',
             background: 'var(--bg-subtle)',
             borderRadius: 'var(--radius-full)',
             overflow: 'hidden',
-          }}>
-            <div style={{
+            marginTop: 18,
+          }}
+        >
+          <div
+            style={{
               height: '100%',
               width: `${course.progressPercentage}%`,
-              background: isCompleted ? 'var(--accent-emerald)' : 'linear-gradient(90deg, #4F46E5 0%, #06B6D4 100%)',
+              background: isCompleted ? 'var(--accent-emerald)' : 'var(--primary)',
+              borderRadius: 'var(--radius-full)',
               transition: 'width var(--transition-normal)',
-            }} />
-          </div>
+            }}
+          />
         </div>
       </Card>
 
-      {/* Filter Tabs & Lesson Hint */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+      {/* Filter Tabs */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        {(
+          [
+            { id: 'ALL', label: `Semua (${lessons.length})` },
+            { id: 'not_started', label: `Belum mulai (${lessons.filter((l) => l.status === 'not_started').length})` },
+            { id: 'in_progress', label: `Berjalan (${lessons.filter((l) => l.status === 'in_progress').length})` },
+            { id: 'completed', label: `Selesai (${lessons.filter((l) => l.status === 'completed').length})` },
+          ] as const
+        ).map((tab) => (
           <button
+            key={tab.id}
             type="button"
-            onClick={() => setStatusFilter('ALL')}
-            className={`vlt-btn vlt-btn-sm ${statusFilter === 'ALL' ? 'vlt-btn-primary' : 'vlt-btn-secondary'}`}
+            onClick={() => setStatusFilter(tab.id)}
+            className={`vlt-btn vlt-btn-sm ${statusFilter === tab.id ? 'vlt-btn-primary' : 'vlt-btn-secondary'}`}
           >
-            Semua ({lessons.length})
+            {tab.label}
           </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter('not_started')}
-            className={`vlt-btn vlt-btn-sm ${statusFilter === 'not_started' ? 'vlt-btn-primary' : 'vlt-btn-secondary'}`}
-          >
-            Belum dimulai ({lessons.filter((l) => l.status === 'not_started').length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter('in_progress')}
-            className={`vlt-btn vlt-btn-sm ${statusFilter === 'in_progress' ? 'vlt-btn-primary' : 'vlt-btn-secondary'}`}
-          >
-            Sedang dipelajari ({lessons.filter((l) => l.status === 'in_progress').length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter('completed')}
-            className={`vlt-btn vlt-btn-sm ${statusFilter === 'completed' ? 'vlt-btn-primary' : 'vlt-btn-secondary'}`}
-          >
-            Selesai ({lessons.filter((l) => l.status === 'completed').length})
-          </button>
-        </div>
-
-        <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-          {statusFilter === 'ALL'
-            ? 'Gunakan tombol panah untuk mengatur urutan, atau ikon pensil untuk edit judul & link referensi.'
-            : 'Pilih tab "Semua" untuk mengubah urutan lesson.'}
-        </span>
+        ))}
       </div>
 
-      {/* Lessons List */}
+      {/* Lessons Unified Card List */}
       {lessons.length === 0 ? (
-        <EmptyState
-          icon={<BookOpen size={24} />}
-          title="Belum ada lesson di course ini"
-          description="Gunakan Kembangkan dengan AI atau Impor Ulang JSON untuk menambahkan daftar lesson ke course ini."
-          action={{
-            label: 'Kembangkan dengan AI',
-            onClick: () => onOpenExpandWithAI(courseToRoadmapFile(course, lessons)),
-          }}
-        />
+        <Card>
+          <EmptyState
+            icon={<BookOpen size={22} />}
+            title="Belum ada lesson di course ini"
+            description="Gunakan Kembangkan AI atau Impor Ulang JSON untuk menambahkan lesson."
+            action={{
+              label: 'Kembangkan AI',
+              onClick: () => onOpenExpandWithAI(courseToRoadmapFile(course, lessons)),
+            }}
+          />
+        </Card>
       ) : filteredLessons.length === 0 ? (
-        <EmptyState
-          icon={<BookOpen size={24} />}
-          title="Tidak ada lesson pada filter ini"
-          description="Pilih tab filter lain untuk melihat daftar materi pembelajaran Anda."
-        />
+        <Card>
+          <EmptyState
+            compact
+            icon={<BookOpen size={20} />}
+            title="Tidak ada lesson di filter ini"
+            description="Pilih status lain untuk melihat daftar materi."
+          />
+        </Card>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {filteredLessons.map((lesson, visibleIndex) => {
-            const isUpdating = updatingLessonId === lesson.id;
+        <Card style={{ padding: '6px 20px' }}>
+          <div className="vlt-cd-lesson-list">
+            {filteredLessons.map((lesson, visibleIndex) => {
+              const isUpdating = updatingLessonId === lesson.id;
 
-            return (
-              <Card key={lesson.id} style={{ padding: '14px 18px' }}>
-                <div className="vlt-cd-lesson-row">
-                  {/* Left: Order, Title, Reference URL, Missing badge */}
-                  <div className="vlt-cd-lesson-left">
-                    <div className="vlt-cd-lesson-order">{lesson.orderIndex}</div>
+              return (
+                <div key={lesson.id} className="vlt-cd-lesson-item">
+                  <div className="vlt-cd-lesson-row">
+                    <div className="vlt-cd-lesson-left">
+                      <div className="vlt-cd-lesson-order tabular-nums">{lesson.orderIndex}</div>
 
-                    <div className="vlt-cd-lesson-info">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <h4 className="vlt-cd-lesson-title">{lesson.title}</h4>
+                      <div className="vlt-cd-lesson-info">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <h3 className="vlt-cd-lesson-title">{lesson.title}</h3>
+                          {lesson.isMissingFromSource && (
+                            <Badge variant="amber" icon={<AlertTriangle size={11} />}>
+                              Tidak di sumber baru
+                            </Badge>
+                          )}
+                        </div>
 
-                        {lesson.isMissingFromSource && (
-                          <Badge variant="amber" icon={<AlertTriangle size={11} />}>
-                            Tidak di file sumber baru
-                          </Badge>
-                        )}
-                      </div>
-
-                      <div className="vlt-cd-lesson-meta">
-                        <span style={{ fontFamily: 'var(--font-mono)' }}>ID: {lesson.stableId}</span>
                         {lesson.referenceUrl && (
-                          <a
-                            href={lesson.referenceUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--primary)' }}
-                          >
-                            <span>Referensi Materi</span>
-                            <ExternalLink size={12} aria-hidden="true" />
-                          </a>
+                          <div className="vlt-cd-lesson-meta">
+                            <a
+                              href={lesson.referenceUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--primary)', fontWeight: 600 }}
+                            >
+                              <span>Buka referensi</span>
+                              <ExternalLink size={12} aria-hidden="true" />
+                            </a>
+                          </div>
                         )}
                       </div>
                     </div>
-                  </div>
 
-                  {/* Right: Reorder, Edit, Delete, Status Selector */}
-                  <div className="vlt-cd-lesson-right">
-                    <div className="vlt-cd-lesson-controls">
-                      {canReorder && (
-                        <>
-                          <button
-                            type="button"
-                            disabled={isReordering || visibleIndex === 0}
-                            onClick={() => handleMoveLesson(visibleIndex, 'up')}
-                            className="vlt-cd-icon-btn"
-                            aria-label={`Pindahkan lesson ${lesson.title} ke atas`}
-                            title="Pindahkan ke atas"
-                          >
-                            <ArrowUp size={15} aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isReordering || visibleIndex === lessons.length - 1}
-                            onClick={() => handleMoveLesson(visibleIndex, 'down')}
-                            className="vlt-cd-icon-btn"
-                            aria-label={`Pindahkan lesson ${lesson.title} ke bawah`}
-                            title="Pindahkan ke bawah"
-                          >
-                            <ArrowDown size={15} aria-hidden="true" />
-                          </button>
-                        </>
-                      )}
+                    <div className="vlt-cd-lesson-right">
+                      <div className="vlt-cd-lesson-controls">
+                        {canReorder && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={isReordering || visibleIndex === 0}
+                              onClick={() => handleMoveLesson(visibleIndex, 'up')}
+                              className="vlt-cd-icon-btn"
+                              aria-label={`Pindahkan ${lesson.title} ke atas`}
+                              title="Pindahkan ke atas"
+                            >
+                              <ArrowUp size={15} aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isReordering || visibleIndex === lessons.length - 1}
+                              onClick={() => handleMoveLesson(visibleIndex, 'down')}
+                              className="vlt-cd-icon-btn"
+                              aria-label={`Pindahkan ${lesson.title} ke bawah`}
+                              title="Pindahkan ke bawah"
+                            >
+                              <ArrowDown size={15} aria-hidden="true" />
+                            </button>
+                          </>
+                        )}
 
-                      <button
-                        type="button"
-                        disabled={isUpdating || isReordering}
-                        onClick={() => setEditingLesson(lesson)}
-                        className="vlt-cd-icon-btn"
-                        aria-label={`Edit lesson ${lesson.title}`}
-                        title="Edit judul & link referensi"
+                        <button
+                          type="button"
+                          disabled={isUpdating || isReordering}
+                          onClick={() => setEditingLesson(lesson)}
+                          className="vlt-cd-icon-btn"
+                          aria-label={`Edit lesson ${lesson.title}`}
+                          title="Edit lesson"
+                        >
+                          <Pencil size={15} aria-hidden="true" />
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isUpdating || isReordering}
+                          onClick={() => setDeleteTarget({ type: 'lesson', lesson })}
+                          className="vlt-cd-icon-btn vlt-cd-icon-btn-danger"
+                          aria-label={`Hapus lesson ${lesson.title}`}
+                          title="Hapus lesson"
+                        >
+                          <Trash2 size={15} aria-hidden="true" />
+                        </button>
+                      </div>
+
+                      <select
+                        aria-label={`Status lesson ${lesson.title}`}
+                        value={lesson.status}
+                        disabled={isUpdating}
+                        onChange={(e) => handleStatusChange(lesson.id, e.target.value as LessonStatus)}
+                        className="vlt-cd-status-select"
+                        style={{
+                          background:
+                            lesson.status === 'completed'
+                              ? 'var(--accent-emerald-subtle)'
+                              : lesson.status === 'in_progress'
+                                ? 'var(--primary-subtle)'
+                                : 'var(--bg-subtle)',
+                          color:
+                            lesson.status === 'completed'
+                              ? 'var(--accent-emerald-text)'
+                              : lesson.status === 'in_progress'
+                                ? 'var(--primary-text)'
+                                : 'var(--text-primary)',
+                        }}
                       >
-                        <Pencil size={15} aria-hidden="true" />
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={isUpdating || isReordering}
-                        onClick={() => setDeleteTarget({ type: 'lesson', lesson })}
-                        className="vlt-cd-icon-btn vlt-cd-icon-btn-danger"
-                        aria-label={`Hapus lesson ${lesson.title}`}
-                        title="Hapus lesson"
-                      >
-                        <Trash2 size={15} aria-hidden="true" />
-                      </button>
+                        <option value="not_started">Belum mulai</option>
+                        <option value="in_progress">Sedang dipelajari</option>
+                        <option value="completed">Selesai</option>
+                      </select>
                     </div>
-
-                    <select
-                      aria-label={`Status lesson ${lesson.title}`}
-                      value={lesson.status}
-                      disabled={isUpdating}
-                      onChange={(e) => handleStatusChange(lesson.id, e.target.value as LessonStatus)}
-                      className="vlt-cd-status-select"
-                      style={{
-                        background:
-                          lesson.status === 'completed'
-                            ? 'var(--accent-emerald-subtle)'
-                            : lesson.status === 'in_progress'
-                              ? 'var(--primary-subtle)'
-                              : 'var(--bg-surface)',
-                        color:
-                          lesson.status === 'completed'
-                            ? 'var(--accent-emerald-text)'
-                            : lesson.status === 'in_progress'
-                              ? 'var(--primary-text)'
-                              : 'var(--text-primary)',
-                      }}
-                      title="Ubah status lesson ini"
-                    >
-                      <option value="not_started">Belum dimulai</option>
-                      <option value="in_progress">Sedang dipelajari</option>
-                      <option value="completed">Selesai</option>
-                    </select>
                   </div>
                 </div>
-              </Card>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        </Card>
       )}
 
-      {/* Stage B Modals */}
       <EditCourseModal
         isOpen={isEditCourseOpen}
         course={course}

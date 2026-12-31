@@ -16,8 +16,25 @@ import type { NavPage } from './types';
 export const MainAppContent: React.FC = () => {
   const { user, loading } = useAuth();
   const [currentPage, setCurrentPage] = useState<NavPage>('dashboard');
+  const [pendingCourseId, setPendingCourseId] = useState<string | null>(null);
+  const [pendingFocusCourseId, setPendingFocusCourseId] = useState<string | null>(null);
 
-  // Loading state saat memeriksa session Supabase
+  const handleNavigate = (page: NavPage) => {
+    if (page !== 'learning') setPendingCourseId(null);
+    if (page !== 'focus') setPendingFocusCourseId(null);
+    setCurrentPage(page);
+  };
+
+  const handleOpenCourse = (courseId: string) => {
+    setPendingCourseId(courseId);
+    setCurrentPage('learning');
+  };
+
+  const handleStartFocusForCourse = (courseId: string) => {
+    setPendingFocusCourseId(courseId);
+    setCurrentPage('focus');
+  };
+
   if (loading) {
     return (
       <div style={{
@@ -27,29 +44,27 @@ export const MainAppContent: React.FC = () => {
         alignItems: 'center',
         justifyContent: 'center',
         background: 'var(--bg-base)',
-        gap: 16,
+        gap: 14,
       }}>
         <div style={{
-          width: 48,
-          height: 48,
-          borderRadius: 'var(--radius-lg)',
-          background: 'linear-gradient(135deg, #4F46E5 0%, #06B6D4 100%)',
+          width: 46,
+          height: 46,
+          borderRadius: '14px',
+          background: 'var(--primary)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           color: '#FFFFFF',
-          boxShadow: '0 8px 20px rgba(79, 70, 229, 0.35)',
-        }}>
-          <Layers size={26} />
+        }} aria-hidden="true">
+          <Layers size={24} />
         </div>
-        <div style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+        <div style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
           Memuat sesi VLT...
         </div>
       </div>
     );
   }
 
-  // Lindungi seluruh halaman aplikasi: jika belum terautentikasi, tampilkan LoginPage
   if (!user) {
     return <LoginPage />;
   }
@@ -57,24 +72,50 @@ export const MainAppContent: React.FC = () => {
   const renderCurrentPage = () => {
     switch (currentPage) {
       case 'dashboard':
-        return <DashboardPage onNavigate={setCurrentPage} />;
+        return (
+          <DashboardPage
+            onNavigate={handleNavigate}
+            onOpenCourse={handleOpenCourse}
+            onStartFocusForCourse={handleStartFocusForCourse}
+          />
+        );
       case 'learning':
-        return <MyLearningPage />;
+        return (
+          <MyLearningPage
+            initialCourseId={pendingCourseId}
+            onConsumeInitialCourse={() => setPendingCourseId(null)}
+          />
+        );
       case 'calendar':
         return <CalendarPage />;
       case 'focus':
-        return <FocusRoomPage />;
+        return (
+          <FocusRoomPage
+            initialCourseId={pendingFocusCourseId}
+            onConsumeInitialCourse={() => setPendingFocusCourseId(null)}
+          />
+        );
       case 'analytics':
-        return <AnalyticsPage onNavigate={setCurrentPage} />;
+        return <AnalyticsPage onNavigate={handleNavigate} />;
       case 'settings':
         return <SettingsPage />;
       default:
-        return <DashboardPage onNavigate={setCurrentPage} />;
+        return (
+          <DashboardPage
+            onNavigate={handleNavigate}
+            onOpenCourse={handleOpenCourse}
+            onStartFocusForCourse={handleStartFocusForCourse}
+          />
+        );
     }
   };
 
   return (
-    <AppLayout currentPage={currentPage} onNavigate={setCurrentPage}>
+    <AppLayout
+      currentPage={currentPage}
+      onNavigate={handleNavigate}
+      onOpenCourse={handleOpenCourse}
+    >
       {renderCurrentPage()}
     </AppLayout>
   );

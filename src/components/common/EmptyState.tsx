@@ -4,6 +4,7 @@ interface EmptyStateProps {
   icon: React.ReactNode;
   title: string;
   description: string;
+  compact?: boolean;
   action?: {
     label: string;
     onClick: () => void;
@@ -14,6 +15,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   icon,
   title,
   description,
+  compact = false,
   action,
 }) => {
   return (
@@ -23,37 +25,36 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       alignItems: 'center',
       justifyContent: 'center',
       textAlign: 'center',
-      padding: '40px 20px',
+      padding: compact ? '24px 16px' : '36px 20px',
       background: 'var(--bg-subtle)',
-      borderRadius: 'var(--radius-lg)',
-      border: '1px dashed var(--border-medium)',
-      margin: '12px 0',
+      borderRadius: 'var(--radius-md)',
     }}>
       <div style={{
-        width: 48,
-        height: 48,
-        borderRadius: '50%',
+        width: compact ? 38 : 44,
+        height: compact ? 38 : 44,
+        borderRadius: '12px',
         background: 'var(--bg-surface)',
+        border: '1px solid var(--border-subtle)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        color: 'var(--text-tertiary)',
-        marginBottom: 16,
-        boxShadow: 'var(--shadow-sm)',
-      }}>
+        color: 'var(--primary)',
+        marginBottom: 12,
+      }} aria-hidden="true">
         {icon}
       </div>
 
-      <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}>
+      <h4 style={{ fontSize: '0.9375rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
         {title}
-      </h3>
+      </h4>
 
-      <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', maxWidth: 420, marginBottom: action ? 18 : 0 }}>
+      <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', maxWidth: 360, marginBottom: action ? 14 : 0 }}>
         {description}
       </p>
 
       {action && (
         <button
+          type="button"
           onClick={action.onClick}
           className="vlt-btn vlt-btn-primary vlt-btn-sm"
         >

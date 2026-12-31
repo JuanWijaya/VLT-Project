@@ -1,13 +1,15 @@
-import React from 'react';
-import { 
-  LayoutDashboard, 
-  BookOpen, 
-  CalendarDays, 
-  Timer, 
-  BarChart3, 
+import React, { useState, useEffect } from 'react';
+import {
+  LayoutDashboard,
+  BookOpen,
+  CalendarDays,
+  Timer,
+  BarChart3,
   Settings,
   Layers,
-  LogOut
+  LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import type { NavPage } from '../../types';
 import { useAuth } from '../../context/AuthContext';
@@ -17,36 +19,83 @@ interface SidebarProps {
   onNavigate: (page: NavPage) => void;
 }
 
-export const navigationItems: Array<{ id: NavPage; label: string; icon: React.ElementType; description: string }> = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, description: 'Prioritas & ringkasan harian' },
-  { id: 'learning', label: 'My Learning', icon: BookOpen, description: 'Roadmap course & lesson' },
-  { id: 'calendar', label: 'Calendar', icon: CalendarDays, description: 'Jadwal belajar & deadline' },
-  { id: 'focus', label: 'Focus Room', icon: Timer, description: 'Sesi Pomodoro terfokus' },
-  { id: 'analytics', label: 'Analytics', icon: BarChart3, description: 'Waktu fokus & konsistensi' },
-  { id: 'settings', label: 'Settings', icon: Settings, description: 'Preferensi sistem & tema' },
+export const navigationItems: Array<{
+  id: NavPage;
+  label: string;
+  mobileLabel: string;
+  icon: React.ElementType;
+}> = [
+  { id: 'dashboard', label: 'Dashboard', mobileLabel: 'Home', icon: LayoutDashboard },
+  { id: 'learning', label: 'My Learning', mobileLabel: 'Learning', icon: BookOpen },
+  { id: 'calendar', label: 'Calendar', mobileLabel: 'Calendar', icon: CalendarDays },
+  { id: 'focus', label: 'Focus Room', mobileLabel: 'Focus', icon: Timer },
+  { id: 'analytics', label: 'Analytics', mobileLabel: 'Analytics', icon: BarChart3 },
+  { id: 'settings', label: 'Settings', mobileLabel: 'Settings', icon: Settings },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onNavigate }) => {
   const { user, signOut } = useAuth();
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+  const [collapsedOnDesktop, setCollapsedOnDesktop] = useState<boolean>(false);
+  const [expandedOnTablet, setExpandedOnTablet] = useState<boolean>(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const handleChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
+
+  const isExpanded = isDesktop ? !collapsedOnDesktop : expandedOnTablet;
+
+  const toggleSidebar = () => {
+    if (isDesktop) {
+      setCollapsedOnDesktop((prev) => !prev);
+    } else {
+      setExpandedOnTablet((prev) => !prev);
+    }
+  };
 
   const handleLogout = async () => {
-    if (window.confirm('Apakah Anda yakin ingin keluar dari sesi VLT?')) {
+    if (window.confirm('Keluar dari sesi VLT?')) {
       await signOut();
     }
   };
 
+  const sidebarClasses = [
+    'vlt-sidebar',
+    isDesktop && collapsedOnDesktop ? 'is-collapsed' : '',
+    !isDesktop && expandedOnTablet ? 'is-expanded' : '',
+    !isExpanded ? 'is-icon-only' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
-    <aside className="vlt-sidebar" aria-label="Main Navigation">
+    <aside className={sidebarClasses} aria-label="Navigasi Utama">
       <div className="sidebar-header">
         <div className="brand-wrapper">
-          <div className="brand-icon-box">
-            <Layers size={20} />
+          <div className="brand-icon-slot">
+            <div className="brand-mark" aria-hidden="true">
+              <Layers size={19} />
+            </div>
           </div>
-          <div className="brand-text">
-            <span className="brand-title">VLT Platform</span>
-            <span className="brand-subtitle">Plan • Execute • Track</span>
-          </div>
+          <span className="brand-title">VLT</span>
         </div>
+
+        <button
+          type="button"
+          onClick={toggleSidebar}
+          className="sidebar-collapse-btn"
+          aria-expanded={isExpanded}
+          aria-label={isExpanded ? 'Perkecil sidebar' : 'Perluas sidebar'}
+          title={isExpanded ? 'Perkecil sidebar' : 'Perluas sidebar'}
+        >
+          {isExpanded ? <PanelLeftClose size={17} aria-hidden="true" /> : <PanelLeftOpen size={17} aria-hidden="true" />}
+        </button>
       </div>
 
       <nav className="sidebar-nav-container">
@@ -56,63 +105,40 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onNavigate }) => 
           return (
             <button
               key={item.id}
+              type="button"
               onClick={() => onNavigate(item.id)}
               className={`sidebar-nav-item ${isActive ? 'active' : ''}`}
-              title={item.description}
+              aria-current={isActive ? 'page' : undefined}
+              aria-label={!isExpanded ? item.label : undefined}
+              title={!isExpanded ? item.label : undefined}
             >
-              <Icon size={18} />
-              <span>{item.label}</span>
+              <span className="sidebar-nav-icon-slot">
+                <span className={isActive ? 'sidebar-nav-icon-pill' : undefined}>
+                  <Icon size={18} aria-hidden="true" />
+                </span>
+              </span>
+              <span className="sidebar-nav-label">{item.label}</span>
             </button>
           );
         })}
       </nav>
 
-      <div className="sidebar-footer">
-        {/* User Account Info Box */}
-        {user && (
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '8px 10px',
-            background: 'var(--bg-subtle)',
-            borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--border-subtle)',
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, overflow: 'hidden' }}>
-              <div style={{
-                width: 24,
-                height: 24,
-                borderRadius: '50%',
-                background: 'var(--primary)',
-                color: '#fff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '0.6875rem',
-                fontWeight: 700,
-                flexShrink: 0,
-              }}>
-                {user.email ? user.email.charAt(0).toUpperCase() : 'U'}
-              </div>
-              <span style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {user.email}
-              </span>
-            </div>
-            <button
-              onClick={handleLogout}
-              className="vlt-btn-icon"
-              title="Logout"
-              aria-label="Logout"
-              style={{ padding: 4 }}
-            >
-              <LogOut size={15} />
-            </button>
-          </div>
-        )}
-
-
-      </div>
+      {user && (
+        <div className="sidebar-footer">
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="sidebar-logout-btn"
+            aria-label="Keluar dari akun"
+            title="Log Out"
+          >
+            <span className="sidebar-nav-icon-slot">
+              <LogOut size={18} aria-hidden="true" />
+            </span>
+            <span className="sidebar-logout-label">Log Out</span>
+          </button>
+        </div>
+      )}
     </aside>
   );
 };

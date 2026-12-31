@@ -57,6 +57,15 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
     setError(null);
   }, [initialSchedule, defaultDate, isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, submitting, onClose]);
+
   if (!isOpen) return null;
 
   const selectedCourse = courseOptions.find((c) => c.id === courseId);
@@ -84,16 +93,19 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
 
     setSubmitting(true);
     try {
-      await onSubmit({
-        title: title.trim(),
-        description: description.trim() || undefined,
-        date,
-        startTime,
-        endTime,
-        courseId: courseId || null,
-        lessonId: lessonId || null,
-        status,
-      }, initialSchedule?.id);
+      await onSubmit(
+        {
+          title: title.trim(),
+          description: description.trim() || undefined,
+          date,
+          startTime,
+          endTime,
+          courseId: courseId || null,
+          lessonId: lessonId || null,
+          status,
+        },
+        initialSchedule?.id
+      );
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan jadwal.');
@@ -103,230 +115,165 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      backgroundColor: 'rgba(0, 0, 0, 0.65)',
-      backdropFilter: 'blur(6px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 100,
-      padding: '16px',
-    }}>
-      <div style={{
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border-subtle)',
-        borderRadius: 'var(--radius-xl)',
-        maxWidth: 540,
-        width: '100%',
-        maxHeight: '90vh',
-        display: 'flex',
-        flexDirection: 'column',
-        boxShadow: 'var(--shadow-lg)',
-        overflow: 'hidden',
-      }}>
-        {/* Header */}
-        <div style={{
-          padding: '18px 24px',
-          borderBottom: '1px solid var(--border-subtle)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}>
+    <div
+      className="vlt-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={initialSchedule ? 'Edit jadwal belajar' : 'Tambah jadwal belajar'}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !submitting) onClose();
+      }}
+    >
+      <div className="vlt-modal-panel">
+        <div
+          style={{
+            padding: '16px 22px',
+            borderBottom: '1px solid var(--border-subtle)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{
-              width: 34,
-              height: 34,
-              borderRadius: 'var(--radius-md)',
-              background: 'var(--primary-subtle)',
-              color: 'var(--primary)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-              <Calendar size={18} />
+            <div
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 'var(--radius-md)',
+                background: 'var(--primary-subtle)',
+                color: 'var(--primary)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              aria-hidden="true"
+            >
+              <Calendar size={17} />
             </div>
-            <div>
-              <h3 style={{ fontSize: '1.0625rem', fontWeight: 700, margin: 0 }}>
-                {initialSchedule ? 'Edit Jadwal Aktivitas' : 'Buat Jadwal Belajar Baru'}
-              </h3>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
-                Rencana waktu belajar terstruktur (FR-CAL-01 / 02 / 03)
-              </span>
-            </div>
+            <h3 style={{ fontSize: '1.025rem', fontWeight: 700 }}>
+              {initialSchedule ? 'Edit Jadwal' : 'Jadwal Baru'}
+            </h3>
           </div>
 
-          <button onClick={onClose} className="vlt-btn-icon" style={{ borderRadius: '50%' }}>
-            <X size={18} />
+          <button type="button" onClick={onClose} className="vlt-btn-icon" aria-label="Tutup modal">
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} style={{ padding: '24px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <form onSubmit={handleSubmit} style={{ padding: 22, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
           {error && (
-            <div style={{
-              background: 'var(--accent-rose-subtle)',
-              border: '1px solid rgba(244, 63, 94, 0.3)',
-              borderRadius: 'var(--radius-md)',
-              padding: '10px 14px',
-              fontSize: '0.8125rem',
-              color: 'var(--accent-rose-text)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-            }}>
-              <AlertCircle size={16} style={{ flexShrink: 0 }} />
+            <div
+              role="alert"
+              style={{
+                background: 'var(--accent-rose-subtle)',
+                borderRadius: 'var(--radius-md)',
+                padding: '10px 14px',
+                fontSize: '0.8125rem',
+                color: 'var(--accent-rose-text)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <AlertCircle size={16} aria-hidden="true" />
               <span>{error}</span>
             </div>
           )}
 
-          {/* Title */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}>
-              Judul Aktivitas <span style={{ color: 'var(--accent-rose)' }}>*</span>
+            <label htmlFor="vlt-schedule-title" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
+              Judul Aktivitas
             </label>
             <input
+              id="vlt-schedule-title"
               type="text"
               required
-              placeholder="Contoh: Belajar Server Actions & Practice"
+              className="vlt-input"
+              placeholder="Contoh: Belajar Server Actions"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '10px 14px',
-                borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border-medium)',
-                background: 'var(--bg-base)',
-                color: 'var(--text-primary)',
-                fontSize: '0.875rem',
-                outline: 'none',
-              }}
             />
           </div>
 
-          {/* Date & Time Row */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 12 }}>
             <div>
-              <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}>
+              <label htmlFor="vlt-schedule-date" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
                 Tanggal
               </label>
               <input
+                id="vlt-schedule-date"
                 type="date"
                 required
+                className="vlt-input"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '9px 12px',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-medium)',
-                  background: 'var(--bg-base)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.875rem',
-                  outline: 'none',
-                }}
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}>
-                Waktu Mulai
+              <label htmlFor="vlt-schedule-start" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
+                Mulai
               </label>
               <input
+                id="vlt-schedule-start"
                 type="time"
                 required
+                className="vlt-input"
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '9px 12px',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-medium)',
-                  background: 'var(--bg-base)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.875rem',
-                  outline: 'none',
-                }}
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}>
-                Waktu Selesai
+              <label htmlFor="vlt-schedule-end" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
+                Selesai
               </label>
               <input
+                id="vlt-schedule-end"
                 type="time"
                 required
+                className="vlt-input"
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '9px 12px',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-medium)',
-                  background: 'var(--bg-base)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.875rem',
-                  outline: 'none',
-                }}
               />
             </div>
           </div>
 
-          {/* Course & Lesson Linking (Opsional - FR-CAL-01 / 02 / 03) */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
             <div>
-              <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}>
-                Hubungkan ke Course (Opsional)
+              <label htmlFor="vlt-schedule-course" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
+                Course (Opsional)
               </label>
               <select
+                id="vlt-schedule-course"
+                className="vlt-select"
                 value={courseId}
                 onChange={(e) => {
                   setCourseId(e.target.value);
                   setLessonId('');
                 }}
-                style={{
-                  width: '100%',
-                  padding: '9px 12px',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-medium)',
-                  background: 'var(--bg-base)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.875rem',
-                  outline: 'none',
-                }}
               >
-                <option value="">⚪ Aktivitas Umum (Tanpa Course)</option>
+                <option value="">Tanpa course</option>
                 {courseOptions.map((c) => (
                   <option key={c.id} value={c.id}>
-                    📚 {c.title}
+                    {c.title}
                   </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}>
-                Hubungkan ke Lesson (Opsional)
+              <label htmlFor="vlt-schedule-lesson" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
+                Lesson (Opsional)
               </label>
               <select
+                id="vlt-schedule-lesson"
+                className="vlt-select"
                 value={lessonId}
                 disabled={!courseId || !selectedCourse || selectedCourse.lessons.length === 0}
                 onChange={(e) => setLessonId(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '9px 12px',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-medium)',
-                  background: 'var(--bg-base)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.875rem',
-                  outline: 'none',
-                  opacity: !courseId ? 0.6 : 1,
-                }}
               >
-                <option value="">Seluruh Course / Umum</option>
+                <option value="">Seluruh course</option>
                 {selectedCourse?.lessons.map((l) => (
                   <option key={l.id} value={l.id}>
                     {l.orderIndex}. {l.title}
@@ -336,76 +283,44 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
             </div>
           </div>
 
-          {/* Description */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}>
-              Catatan / Deskripsi Tambahan
+            <label htmlFor="vlt-schedule-desc" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
+              Catatan (Opsional)
             </label>
             <textarea
+              id="vlt-schedule-desc"
               rows={2}
-              placeholder="Catatan persiapan atau target materi dalam sesi ini..."
+              className="vlt-textarea"
+              placeholder="Catatan singkat untuk sesi ini..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '9px 12px',
-                borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border-medium)',
-                background: 'var(--bg-base)',
-                color: 'var(--text-primary)',
-                fontSize: '0.875rem',
-                outline: 'none',
-                resize: 'vertical',
-              }}
             />
           </div>
 
-          {/* Status Selection (Saat Edit) */}
           {initialSchedule && (
             <div>
-              <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}>
-                Status Pelaksanaan Jadwal
+              <label htmlFor="vlt-schedule-status" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
+                Status
               </label>
               <select
+                id="vlt-schedule-status"
+                className="vlt-select"
                 value={status}
                 onChange={(e) => setStatus(e.target.value as ScheduleStatus)}
-                style={{
-                  width: '100%',
-                  padding: '9px 12px',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-medium)',
-                  background: 'var(--bg-base)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.875rem',
-                  outline: 'none',
-                }}
               >
-                <option value="scheduled">🔵 Terjadwal (Rencana)</option>
-                <option value="completed">🟢 Selesai Terlaksana</option>
-                <option value="cancelled">⚪ Dibatalkan</option>
+                <option value="scheduled">Terjadwal</option>
+                <option value="completed">Selesai</option>
+                <option value="cancelled">Dibatalkan</option>
               </select>
             </div>
           )}
 
-          {/* Business Rule Notice */}
-          <div style={{
-            fontSize: '0.75rem',
-            color: 'var(--text-tertiary)',
-            background: 'var(--bg-subtle)',
-            padding: '10px 14px',
-            borderRadius: 'var(--radius-sm)',
-            lineHeight: 1.5,
-          }}>
-            * <strong>Aturan PRD:</strong> Menyelesaikan jadwal aktivitas <strong>tidak otomatis</strong> menyelesaikan status lesson. Status lesson tetap dikendalikan mandiri oleh Anda.
-          </div>
-
-          {/* Footer Actions */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 6 }}>
-            <button type="button" onClick={onClose} className="vlt-btn vlt-btn-secondary">
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, paddingTop: 6 }}>
+            <button type="button" onClick={onClose} className="vlt-btn vlt-btn-secondary" disabled={submitting}>
               Batal
             </button>
             <button type="submit" disabled={submitting} className="vlt-btn vlt-btn-primary">
-              {submitting ? 'Menyimpan...' : initialSchedule ? 'Simpan Perubahan' : 'Tambah Jadwal'}
+              {submitting ? 'Menyimpan...' : initialSchedule ? 'Simpan' : 'Tambah Jadwal'}
             </button>
           </div>
         </form>
