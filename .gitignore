@@ -24,6 +24,10 @@ dist-ssr/
 # Supabase CLI local cache
 supabase/.temp/
 
+# Dokumen konteks lokal / catatan pengembangan (tidak ikut ke GitHub)
+Konteks Proyek/
+anti-slop/
+
 # Editor directories and system files
 .vscode/*
 !.vscode/extensions.json

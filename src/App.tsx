@@ -10,6 +10,7 @@ import { CalendarPage } from './pages/CalendarPage';
 import { FocusRoomPage } from './pages/FocusRoomPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { VeldaPage } from './pages/VeldaPage';
 import { Layers } from 'lucide-react';
 import type { NavPage } from './types';
 
@@ -99,6 +100,13 @@ export const MainAppContent: React.FC = () => {
         return <AnalyticsPage onNavigate={handleNavigate} />;
       case 'settings':
         return <SettingsPage />;
+      case 'velda':
+        return (
+          <VeldaPage
+            onNavigate={handleNavigate}
+            onOpenCourse={handleOpenCourse}
+          />
+        );
       default:
         return (
           <DashboardPage

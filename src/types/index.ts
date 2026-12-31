@@ -4,7 +4,8 @@ export type NavPage =
   | 'calendar' 
   | 'focus' 
   | 'analytics' 
-  | 'settings';
+  | 'settings'
+  | 'velda';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 

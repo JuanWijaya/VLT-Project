@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Sun, Moon, Layers, Search, BookOpen, CalendarDays, Target } from 'lucide-react';
+import { Sun, Moon, Layers, Search, BookOpen, CalendarDays, Target, MessageSquareText } from 'lucide-react';
 import type { NavPage } from '../../types';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -33,6 +33,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate, onOpenC
   const searchRef = useRef<HTMLDivElement | null>(null);
 
   const currentItem = navigationItems.find((item) => item.id === currentPage);
+  const mobileTitle = currentPage === 'velda' ? 'Velda AI' : currentItem?.label || 'VLT';
   const displayName = user?.email ? user.email.split('@')[0] : 'Velgryn';
   const userInitial = displayName.charAt(0).toUpperCase();
 
@@ -126,7 +127,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate, onOpenC
           <div className="header-mobile-mark" aria-hidden="true">
             <Layers size={17} />
           </div>
-          <span className="header-mobile-title">{currentItem?.label || 'VLT'}</span>
+          <span className="header-mobile-title">{mobileTitle}</span>
         </div>
 
         {/* Clean Global Search Bar */}
@@ -207,6 +208,19 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate, onOpenC
             </span>
           </button>
         )}
+
+        {/* Mobile shortcut to Velda AI (hidden on >= 768px where sidebar is visible) */}
+        <button
+          type="button"
+          onClick={() => onNavigate('velda')}
+          className={`header-velda-mobile-btn ${currentPage === 'velda' ? 'active' : ''}`}
+          aria-label="Buka Velda AI"
+          aria-current={currentPage === 'velda' ? 'page' : undefined}
+          title="Velda AI"
+        >
+          <MessageSquareText size={17} aria-hidden="true" />
+          <span>Velda</span>
+        </button>
 
         {/* Light / Dark Theme Toggle */}
         <button

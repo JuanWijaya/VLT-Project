@@ -245,6 +245,7 @@
 /* Compact / Icon-only rail state */
 .vlt-sidebar.is-icon-only .brand-title,
 .vlt-sidebar.is-icon-only .sidebar-nav-label,
+.vlt-sidebar.is-icon-only .sidebar-velda-label,
 .vlt-sidebar.is-icon-only .sidebar-logout-label {
   display: none;
 }
@@ -273,7 +274,7 @@
   background: var(--sidebar-hover);
 }
 
-/* Sidebar Footer (Clean Log Out button like reference) */
+/* Sidebar Footer (Highlighted Velda AI button + Log Out) */
 .sidebar-footer {
   position: relative;
   z-index: 1;
@@ -281,7 +282,63 @@
   border-top: 1px solid var(--sidebar-divider);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
+}
+
+.sidebar-velda-wrap {
+  padding: 0 14px;
+}
+
+.sidebar-velda-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 13px;
+  background: #FFFFFF;
+  color: #283A8F;
+  font-size: 0.875rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(14, 19, 34, 0.16);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
+}
+
+.sidebar-velda-btn:hover {
+  background: #F4F7FF;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(14, 19, 34, 0.22);
+}
+
+.sidebar-velda-btn:active {
+  transform: translateY(0);
+}
+
+.sidebar-velda-btn.active {
+  background: #FFFFFF;
+  color: #1E328A;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.34), 0 6px 16px rgba(14, 19, 34, 0.22);
+}
+
+.sidebar-velda-btn:focus-visible {
+  outline: 2px solid #FFFFFF;
+  outline-offset: 2px;
+}
+
+.vlt-sidebar.is-icon-only .sidebar-velda-wrap {
+  padding: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.vlt-sidebar.is-icon-only .sidebar-velda-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 12px;
 }
 
 .sidebar-logout-btn {
@@ -508,6 +565,45 @@
   background: var(--bg-surface);
   color: var(--text-secondary);
   transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.header-velda-mobile-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.header-velda-mobile-btn:hover {
+  background: var(--bg-subtle);
+  border-color: var(--border-medium);
+}
+
+.header-velda-mobile-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #FFFFFF;
+}
+
+.header-velda-mobile-btn:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+@media (min-width: 768px) {
+  .header-velda-mobile-btn {
+    display: none;
+  }
 }
 
 .theme-toggle-btn:hover {

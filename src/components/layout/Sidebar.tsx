@@ -8,6 +8,7 @@ import {
   Settings,
   Layers,
   LogOut,
+  MessageSquareText,
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
@@ -125,6 +126,20 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onNavigate }) => 
 
       {user && (
         <div className="sidebar-footer">
+          <div className="sidebar-velda-wrap">
+            <button
+              type="button"
+              onClick={() => onNavigate('velda')}
+              className={`sidebar-velda-btn ${currentPage === 'velda' ? 'active' : ''}`}
+              aria-current={currentPage === 'velda' ? 'page' : undefined}
+              aria-label="Velda AI"
+              title="Velda AI"
+            >
+              <MessageSquareText size={18} aria-hidden="true" />
+              <span className="sidebar-velda-label">Velda AI</span>
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={handleLogout}
