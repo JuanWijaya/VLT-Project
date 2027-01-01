@@ -12,6 +12,9 @@ import {
   XCircle,
   RefreshCw,
   Bell,
+  Lock,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { Card } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
@@ -79,6 +82,9 @@ export const FocusRoomPage: React.FC<FocusRoomPageProps> = ({
 
   const [confirmStopOpen, setConfirmStopOpen] = useState<boolean>(false);
   const [confirmCancelOpen, setConfirmCancelOpen] = useState<boolean>(false);
+  const [showAllHistory, setShowAllHistory] = useState<boolean>(false);
+
+  const INITIAL_VISIBLE_SESSIONS = 5;
 
   useEffect(() => {
     if (!user) return;
@@ -187,7 +193,17 @@ export const FocusRoomPage: React.FC<FocusRoomPageProps> = ({
 
   const currentTargetSeconds = activeSession ? activeSession.targetDurationSeconds : targetMinutes * 60;
   const progressPercent = Math.min(100, (liveActualSeconds / Math.max(1, currentTargetSeconds)) * 100);
-  const selectedCourse = courseOptions.find((c) => c.id === selectedCourseId);
+
+  const isSessionLocked = Boolean(activeSession);
+  const displayedTitle = activeSession ? (activeSession.title || '') : sessionTitle;
+  const displayedCourseId = activeSession ? (activeSession.courseId || '') : selectedCourseId;
+  const displayedLessonId = activeSession ? (activeSession.lessonId || '') : selectedLessonId;
+  const displayedCourse = courseOptions.find((c) => c.id === displayedCourseId);
+
+  const visibleSessions = showAllHistory
+    ? recentSessions
+    : recentSessions.slice(0, INITIAL_VISIBLE_SESSIONS);
+  const hiddenSessionsCount = Math.max(0, recentSessions.length - INITIAL_VISIBLE_SESSIONS);
 
   const presets: Array<{ label: string; mode: FocusMode; mins: number; isCustom?: boolean }> = [
     { label: `Fokus ${defaultWorkMins}m`, mode: 'work', mins: defaultWorkMins },
@@ -475,89 +491,118 @@ export const FocusRoomPage: React.FC<FocusRoomPageProps> = ({
             )}
           </Card>
 
-          {/* Compact Course / Lesson Linking */}
-          {!activeSession && (
-            <Card style={{ padding: 20 }}>
-              <h2 style={{ fontSize: '0.95rem', fontWeight: 700, marginBottom: 14 }}>
+          {/* Compact Course / Lesson Linking (tetap tampil dan terkunci saat sesi berjalan) */}
+          <Card
+            style={{
+              padding: 20,
+              opacity: isSessionLocked ? 0.86 : 1,
+              transition: 'opacity var(--transition-fast)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+              <h2 style={{ fontSize: '0.95rem', fontWeight: 700 }}>
                 Detail Sesi (Opsional)
               </h2>
+              {isSessionLocked && (
+                <Badge variant="subtle" icon={<Lock size={12} aria-hidden="true" />}>
+                  Terkunci saat sesi aktif
+                </Badge>
+              )}
+            </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-                {isCustomDuration && (
-                  <div>
-                    <label htmlFor="vlt-focus-custom-mins" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
-                      Durasi (Menit)
-                    </label>
-                    <input
-                      id="vlt-focus-custom-mins"
-                      type="number"
-                      min="1"
-                      max="180"
-                      className="vlt-input"
-                      value={customMinutesInput}
-                      onChange={(e) => setCustomMinutesInput(e.target.value)}
-                    />
-                  </div>
-                )}
-
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+              {!isSessionLocked && isCustomDuration && (
                 <div>
-                  <label htmlFor="vlt-focus-topic" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
-                    Topik
+                  <label htmlFor="vlt-focus-custom-mins" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
+                    Durasi (Menit)
                   </label>
                   <input
-                    id="vlt-focus-topic"
-                    type="text"
+                    id="vlt-focus-custom-mins"
+                    type="number"
+                    min="1"
+                    max="180"
                     className="vlt-input"
-                    placeholder="Contoh: Latihan SQL Join"
-                    value={sessionTitle}
-                    onChange={(e) => setSessionTitle(e.target.value)}
+                    value={customMinutesInput}
+                    onChange={(e) => setCustomMinutesInput(e.target.value)}
                   />
                 </div>
+              )}
 
-                <div>
-                  <label htmlFor="vlt-focus-course" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
-                    Course
-                  </label>
-                  <select
-                    id="vlt-focus-course"
-                    className="vlt-select"
-                    value={selectedCourseId}
-                    onChange={(e) => {
-                      setSelectedCourseId(e.target.value);
-                      setSelectedLessonId('');
-                    }}
-                  >
-                    <option value="">Sesi mandiri</option>
-                    {courseOptions.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="vlt-focus-lesson" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
-                    Lesson
-                  </label>
-                  <select
-                    id="vlt-focus-lesson"
-                    className="vlt-select"
-                    value={selectedLessonId}
-                    disabled={!selectedCourseId || !selectedCourse || selectedCourse.lessons.length === 0}
-                    onChange={(e) => setSelectedLessonId(e.target.value)}
-                  >
-                    <option value="">Seluruh course</option>
-                    {selectedCourse?.lessons.map((l) => (
-                      <option key={l.id} value={l.id}>
-                        {l.orderIndex}. {l.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div>
+                <label htmlFor="vlt-focus-topic" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
+                  Topik
+                </label>
+                <input
+                  id="vlt-focus-topic"
+                  type="text"
+                  className="vlt-input"
+                  placeholder={isSessionLocked ? 'Tanpa topik khusus' : 'Contoh: Latihan SQL Join'}
+                  value={displayedTitle}
+                  disabled={isSessionLocked}
+                  style={isSessionLocked ? { cursor: 'not-allowed', background: 'var(--bg-subtle)' } : undefined}
+                  onChange={(e) => setSessionTitle(e.target.value)}
+                />
               </div>
-            </Card>
-          )}
+
+              <div>
+                <label htmlFor="vlt-focus-course" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
+                  Course
+                </label>
+                <select
+                  id="vlt-focus-course"
+                  className="vlt-select"
+                  value={displayedCourseId}
+                  disabled={isSessionLocked}
+                  style={isSessionLocked ? { cursor: 'not-allowed', background: 'var(--bg-subtle)' } : undefined}
+                  onChange={(e) => {
+                    setSelectedCourseId(e.target.value);
+                    setSelectedLessonId('');
+                  }}
+                >
+                  <option value="">Sesi mandiri</option>
+                  {displayedCourseId && !displayedCourse && activeSession?.courseTitle && (
+                    <option value={displayedCourseId}>{activeSession.courseTitle}</option>
+                  )}
+                  {courseOptions.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="vlt-focus-lesson" style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: 6 }}>
+                  Lesson
+                </label>
+                <select
+                  id="vlt-focus-lesson"
+                  className="vlt-select"
+                  value={displayedLessonId}
+                  disabled={
+                    isSessionLocked ||
+                    !displayedCourseId ||
+                    !displayedCourse ||
+                    displayedCourse.lessons.length === 0
+                  }
+                  style={isSessionLocked ? { cursor: 'not-allowed', background: 'var(--bg-subtle)' } : undefined}
+                  onChange={(e) => setSelectedLessonId(e.target.value)}
+                >
+                  <option value="">Seluruh course</option>
+                  {displayedLessonId &&
+                    !displayedCourse?.lessons.some((l) => l.id === displayedLessonId) &&
+                    activeSession?.lessonTitle && (
+                      <option value={displayedLessonId}>{activeSession.lessonTitle}</option>
+                    )}
+                  {displayedCourse?.lessons.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.orderIndex}. {l.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </Card>
         </div>
 
         {/* Right Column: Recent Sessions */}
@@ -577,88 +622,115 @@ export const FocusRoomPage: React.FC<FocusRoomPageProps> = ({
               description="Sesi fokus yang selesai akan tercatat otomatis di sini."
             />
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              {recentSessions.map((session) => {
-                const actualMins = Math.floor(session.actualDurationSeconds / 60);
-                const targetMins = Math.floor(session.targetDurationSeconds / 60);
-                const isWork = session.mode === 'work';
-                const isCancelled = session.status === 'cancelled';
+            <>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                {visibleSessions.map((session, idx) => {
+                  const actualMins = Math.floor(session.actualDurationSeconds / 60);
+                  const targetMins = Math.floor(session.targetDurationSeconds / 60);
+                  const isWork = session.mode === 'work';
+                  const isCancelled = session.status === 'cancelled';
+                  const isLastVisible = idx === visibleSessions.length - 1;
 
-                return (
-                  <div
-                    key={session.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 12,
-                      padding: '11px 0',
-                      borderBottom: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                      <div
-                        style={{
-                          width: 32,
-                          height: 32,
-                          borderRadius: '10px',
-                          background: isCancelled
-                            ? 'var(--accent-rose-subtle)'
-                            : isWork
-                              ? 'var(--primary-subtle)'
-                              : 'var(--accent-emerald-subtle)',
-                          color: isCancelled
-                            ? 'var(--accent-rose)'
-                            : isWork
-                              ? 'var(--primary)'
-                              : 'var(--accent-emerald)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          flexShrink: 0,
-                        }}
-                        aria-hidden="true"
-                      >
-                        {isCancelled ? <XCircle size={15} /> : isWork ? <Flame size={15} /> : <Coffee size={15} />}
-                      </div>
-
-                      <div style={{ minWidth: 0 }}>
+                  return (
+                    <div
+                      key={session.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        padding: '11px 0',
+                        borderBottom: isLastVisible ? 'none' : '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                         <div
                           style={{
-                            fontSize: '0.875rem',
-                            fontWeight: 600,
-                            color: 'var(--text-primary)',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {session.title || session.lessonTitle || (isWork ? 'Sesi Fokus' : 'Istirahat')}
-                        </div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
-                          {session.courseTitle
-                            ? session.courseTitle
-                            : isCancelled
-                              ? 'Dibatalkan'
+                            width: 32,
+                            height: 32,
+                            borderRadius: '10px',
+                            background: isCancelled
+                              ? 'var(--accent-rose-subtle)'
                               : isWork
-                                ? 'Mandiri'
-                                : 'Istirahat'}
+                                ? 'var(--primary-subtle)'
+                                : 'var(--accent-emerald-subtle)',
+                            color: isCancelled
+                              ? 'var(--accent-rose)'
+                              : isWork
+                                ? 'var(--primary)'
+                                : 'var(--accent-emerald)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}
+                          aria-hidden="true"
+                        >
+                          {isCancelled ? <XCircle size={15} /> : isWork ? <Flame size={15} /> : <Coffee size={15} />}
+                        </div>
+
+                        <div style={{ minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontSize: '0.875rem',
+                              fontWeight: 600,
+                              color: 'var(--text-primary)',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {session.title || session.lessonTitle || (isWork ? 'Sesi Fokus' : 'Istirahat')}
+                          </div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
+                            {session.courseTitle
+                              ? session.courseTitle
+                              : isCancelled
+                                ? 'Dibatalkan'
+                                : isWork
+                                  ? 'Mandiri'
+                                  : 'Istirahat'}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                        <div className="tabular-nums" style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                          {actualMins}m <span style={{ fontWeight: 500, color: 'var(--text-tertiary)' }}>/ {targetMins}m</span>
+                        </div>
+                        <div className="tabular-nums" style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
+                          {new Date(session.startTime).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}, {formatTimeLocal(session.startTime)}
                         </div>
                       </div>
                     </div>
+                  );
+                })}
+              </div>
 
-                    <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                      <div className="tabular-nums" style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                        {actualMins}m <span style={{ fontWeight: 500, color: 'var(--text-tertiary)' }}>/ {targetMins}m</span>
-                      </div>
-                      <div className="tabular-nums" style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
-                        {new Date(session.startTime).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}, {formatTimeLocal(session.startTime)}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+              {hiddenSessionsCount > 0 && (
+                <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowAllHistory((prev) => !prev)}
+                    aria-expanded={showAllHistory}
+                    className="vlt-btn vlt-btn-subtle"
+                    style={{ width: '100%', minHeight: 42, fontSize: '0.8125rem' }}
+                  >
+                    {showAllHistory ? (
+                      <>
+                        <ChevronUp size={15} aria-hidden="true" />
+                        <span>Tampilkan lebih ringkas</span>
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown size={15} aria-hidden="true" />
+                        <span>Lihat selengkapnya (+{hiddenSessionsCount} sesi)</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </Card>
       </div>
